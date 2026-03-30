@@ -16,10 +16,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import Swipeable from 'react-native-gesture-handler/Swipeable';
 import GlassCard from '../../src/components/GlassCard';
 import { useUser } from '../../src/context/UserContext';
 import { useSavings, SavingsGoal } from '../../src/context/SavingsContext';
 import { useCards, CreditCard } from '../../src/context/CardContext';
+import { useTags, Tag } from '../../src/context/TagContext';
 import { useTranslation } from '../../src/i18n';
 import { Spacing, BorderRadius, FontSize } from '../../src/constants/theme';
 import { useThemeColors } from '../../src/hooks/useThemeColors';
@@ -30,6 +32,12 @@ const CARD_COLORS = [
   '#7B1FA2', '#1565C0', '#2E7D32', '#E65100',
   '#C62828', '#00838F', '#AD1457', '#283593',
   '#F57F17', '#37474F',
+];
+
+const TAG_COLORS = [
+  '#4CAF50', '#2196F3', '#9C27B0', '#F44336',
+  '#FF9800', '#00BCD4', '#E91E63', '#607D8B',
+  '#795548', '#3F51B5',
 ];
 
 interface SettingItemProps {
@@ -81,6 +89,14 @@ export default function ProfileScreen() {
   const { t } = useTranslation();
   const { goals, addGoal, updateGoal, deleteGoal } = useSavings();
   const { cards, addCard, updateCard, deleteCard } = useCards();
+  const { tags, addTag, updateTag, deleteTag } = useTags();
+
+  // Tags modal state
+  const [tagsModalVisible, setTagsModalVisible] = useState(false);
+  const [tagFormMode, setTagFormMode] = useState<'list' | 'form'>('list');
+  const [editingTag, setEditingTag] = useState<Tag | null>(null);
+  const [tagNameInput, setTagNameInput] = useState('');
+  const [tagColorInput, setTagColorInput] = useState('#4CAF50');
 
   // Cards modal state
   const [cardModalVisible, setCardModalVisible] = useState(false);
@@ -197,6 +213,48 @@ export default function ProfileScreen() {
       setUserName(trimmed);
     }
     setAccountModalVisible(false);
+  }
+
+  // Tag handlers
+  function openTags() {
+    setTagsModalVisible(true);
+    setTagFormMode('list');
+    setEditingTag(null);
+  }
+
+  function openTagForm(tag?: Tag) {
+    if (tag) {
+      setEditingTag(tag);
+      setTagNameInput(tag.isDefault ? t(tag.name) : tag.name);
+      setTagColorInput(tag.color);
+    } else {
+      setEditingTag(null);
+      setTagNameInput('');
+      setTagColorInput('#4CAF50');
+    }
+    setTagFormMode('form');
+  }
+
+  async function handleSaveTag() {
+    if (!tagNameInput.trim()) return;
+    if (editingTag) {
+      await updateTag(editingTag.id, { name: tagNameInput.trim(), color: tagColorInput });
+    } else {
+      await addTag({ name: tagNameInput.trim(), color: tagColorInput });
+    }
+    setTagFormMode('list');
+    setEditingTag(null);
+  }
+
+  function handleDeleteTag(tag: Tag) {
+    if (tag.isDefault) {
+      Alert.alert(t('cannotDeleteDefault'));
+      return;
+    }
+    Alert.alert(t('deleteTag'), t('confirmDeleteTag'), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('deleteTag'), style: 'destructive', onPress: () => deleteTag(tag.id) },
+    ]);
   }
 
   // Card handlers
@@ -350,6 +408,14 @@ export default function ProfileScreen() {
             title={t('cards')}
             subtitle={t('cardsDesc')}
             onPress={openCards}
+            colors={c}
+          />
+          <View style={[styles.settingDivider, { backgroundColor: c.surfaceContainerLow }]} />
+          <SettingItem
+            icon="pricetags-outline"
+            title={t('tags')}
+            subtitle={t('tagsDesc')}
+            onPress={openTags}
             colors={c}
           />
           <View style={[styles.settingDivider, { backgroundColor: c.surfaceContainerLow }]} />
@@ -913,6 +979,115 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Tags Modal */}
+      <Modal visible={tagsModalVisible} animationType="slide" transparent onRequestClose={() => {
+        if (tagFormMode === 'form') setTagFormMode('list');
+        else setTagsModalVisible(false);
+      }}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity onPress={() => {
+                if (tagFormMode === 'form') setTagFormMode('list');
+                else setTagsModalVisible(false);
+              }}>
+                <Ionicons name={tagFormMode === 'form' ? 'arrow-back' : 'close'} size={24} color={c.onSurface} />
+              </TouchableOpacity>
+              <Text style={[styles.modalTitle, { color: c.onSurface }]}>
+                {tagFormMode === 'form' ? (editingTag ? t('editTag') : t('addTag')) : t('manageTags')}
+              </Text>
+              <View style={{ width: 24 }} />
+            </View>
+
+            {tagFormMode === 'list' ? (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {tags.length === 0 ? (
+                  <Text style={[styles.emptyText, { color: c.onSurfaceVariant }]}>{t('noTags')}</Text>
+                ) : (
+                  tags.map((tag) => (
+                    <Swipeable
+                      key={tag.id}
+                      renderRightActions={() =>
+                        !tag.isDefault ? (
+                          <TouchableOpacity
+                            style={[styles.swipeAction, styles.swipeDeleteAction]}
+                            onPress={() => handleDeleteTag(tag)}
+                          >
+                            <Ionicons name="trash-outline" size={22} color="#fff" />
+                          </TouchableOpacity>
+                        ) : null
+                      }
+                      overshootRight={false}
+                    >
+                      <TouchableOpacity
+                        style={styles.tagListItem}
+                        onPress={() => openTagForm(tag)}
+                        activeOpacity={0.6}
+                      >
+                        <View style={[styles.tagListDot, { backgroundColor: tag.color }]} />
+                        <Text style={[styles.tagListName, { color: c.onSurface }]}>
+                          {tag.isDefault ? t(tag.name) : tag.name}
+                        </Text>
+                        {tag.isDefault && (
+                          <View style={[styles.defaultBadge, { backgroundColor: c.primaryTint }]}>
+                            <Text style={[styles.defaultBadgeText, { color: c.primary }]}>default</Text>
+                          </View>
+                        )}
+                        <Ionicons name="chevron-forward" size={18} color={c.onSurfaceVariant} />
+                      </TouchableOpacity>
+                    </Swipeable>
+                  ))
+                )}
+                <TouchableOpacity
+                  style={[styles.addButton, { borderColor: c.primary }]}
+                  onPress={() => openTagForm()}
+                >
+                  <Ionicons name="add" size={20} color={c.primary} />
+                  <Text style={[styles.addButtonText, { color: c.primary }]}>{t('addTag')}</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            ) : (
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('tagName')}</Text>
+                <TextInput
+                  style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
+                  value={tagNameInput}
+                  onChangeText={setTagNameInput}
+                  placeholder={t('tagNamePlaceholder')}
+                  placeholderTextColor={c.onSurfaceVariant}
+                />
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('tagColor')}</Text>
+                <View style={styles.colorPicker}>
+                  {TAG_COLORS.map((color) => (
+                    <TouchableOpacity
+                      key={color}
+                      onPress={() => setTagColorInput(color)}
+                      style={[
+                        styles.colorOption,
+                        { backgroundColor: color },
+                        tagColorInput === color && { borderWidth: 3, borderColor: c.onSurface },
+                      ]}
+                    />
+                  ))}
+                </View>
+
+                <TouchableOpacity activeOpacity={0.8} onPress={handleSaveTag} style={{ marginTop: Spacing.xl }}>
+                  <LinearGradient
+                    colors={[c.gradient.start, c.gradient.end]}
+                    style={styles.confirmButton}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <Text style={styles.confirmButtonText}>{t('save')}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1110,5 +1285,54 @@ const styles = StyleSheet.create({
   },
   cardColorOption: {
     width: 36, height: 36, borderRadius: 18,
+  },
+
+  // Tag modal
+  tagListItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.md,
+  },
+  tagListDot: { width: 16, height: 16, borderRadius: 8 },
+  tagListName: { flex: 1, fontSize: FontSize.lg, fontWeight: '500' },
+  defaultBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.full,
+  },
+  defaultBadgeText: { fontSize: FontSize.xs, fontWeight: '600' },
+  colorPicker: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  colorOption: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderRadius: BorderRadius.lg,
+    marginTop: Spacing.lg,
+  },
+  addButtonText: { fontSize: FontSize.md, fontWeight: '600' },
+  swipeAction: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 70,
+  },
+  swipeDeleteAction: {
+    backgroundColor: '#c62828',
+    borderRadius: BorderRadius.lg,
   },
 });
