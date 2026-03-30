@@ -14,7 +14,7 @@ i18n.defaultLocale = 'en';
 export function useTranslation() {
   const { locale } = useUser();
   i18n.locale = locale;
-  return { t: (key: string) => i18n.t(key), locale };
+  return { t: (key: string, options?: Record<string, string>) => i18n.t(key, options), locale };
 }
 
 export default i18n;
