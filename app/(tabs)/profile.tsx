@@ -22,6 +22,7 @@ import { useUser } from '../../src/context/UserContext';
 import { useSavings, SavingsGoal } from '../../src/context/SavingsContext';
 import { useCards, CreditCard } from '../../src/context/CardContext';
 import { useTags, Tag } from '../../src/context/TagContext';
+import { useDebtors, Debtor, DebtorPayment } from '../../src/context/DebtorContext';
 import { useTranslation } from '../../src/i18n';
 import { Spacing, BorderRadius, FontSize } from '../../src/constants/theme';
 import { useThemeColors } from '../../src/hooks/useThemeColors';
@@ -38,6 +39,17 @@ const TAG_COLORS = [
   '#4CAF50', '#2196F3', '#9C27B0', '#F44336',
   '#FF9800', '#00BCD4', '#E91E63', '#607D8B',
   '#795548', '#3F51B5',
+];
+
+const DEBTOR_ICONS: { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }[] = [
+  { icon: 'person-outline', color: '#1565c0', bg: '#e3f2fd' },
+  { icon: 'people-outline', color: '#2e7d32', bg: '#e8f5e9' },
+  { icon: 'business-outline', color: '#e65100', bg: '#fff3e0' },
+  { icon: 'home-outline', color: '#7b1fa2', bg: '#f3e5f5' },
+  { icon: 'car-outline', color: '#c62828', bg: '#ffebee' },
+  { icon: 'construct-outline', color: '#00838f', bg: '#e0f7fa' },
+  { icon: 'cash-outline', color: '#2e7d32', bg: '#e8f5e9' },
+  { icon: 'restaurant-outline', color: '#e65100', bg: '#fff3e0' },
 ];
 
 interface SettingItemProps {
@@ -90,6 +102,23 @@ export default function ProfileScreen() {
   const { goals, addGoal, updateGoal, deleteGoal } = useSavings();
   const { cards, addCard, updateCard, deleteCard } = useCards();
   const { tags, addTag, updateTag, deleteTag } = useTags();
+  const {
+    debtors, addDebtor, updateDebtor, deleteDebtor,
+    addPayment, deletePayment, getPaidAmount, getRemainingAmount,
+    isSettled, getPaymentsForDebtor,
+  } = useDebtors();
+
+  // Debtors modal state
+  const [debtorsModalVisible, setDebtorsModalVisible] = useState(false);
+  const [debtorFormMode, setDebtorFormMode] = useState<'list' | 'form' | 'detail' | 'payment'>('list');
+  const [editingDebtor, setEditingDebtor] = useState<Debtor | null>(null);
+  const [selectedDebtor, setSelectedDebtor] = useState<Debtor | null>(null);
+  const [debtorNameInput, setDebtorNameInput] = useState('');
+  const [debtorAmountInput, setDebtorAmountInput] = useState('');
+  const [debtorDescInput, setDebtorDescInput] = useState('');
+  const [debtorIconIdx, setDebtorIconIdx] = useState(0);
+  const [paymentAmountInput, setPaymentAmountInput] = useState('');
+  const [paymentNoteInput, setPaymentNoteInput] = useState('');
 
   // Tags modal state
   const [tagsModalVisible, setTagsModalVisible] = useState(false);
@@ -257,6 +286,113 @@ export default function ProfileScreen() {
     ]);
   }
 
+  // Debtor handlers
+  function openDebtors() {
+    setDebtorsModalVisible(true);
+    setDebtorFormMode('list');
+    setEditingDebtor(null);
+    setSelectedDebtor(null);
+  }
+
+  function openDebtorForm(debtor?: Debtor) {
+    if (debtor) {
+      setEditingDebtor(debtor);
+      setDebtorNameInput(debtor.name);
+      setDebtorAmountInput(String(debtor.totalAmount));
+      setDebtorDescInput(debtor.description);
+      const idx = DEBTOR_ICONS.findIndex((o) => o.icon === debtor.icon);
+      setDebtorIconIdx(idx >= 0 ? idx : 0);
+    } else {
+      setEditingDebtor(null);
+      setDebtorNameInput('');
+      setDebtorAmountInput('');
+      setDebtorDescInput('');
+      setDebtorIconIdx(0);
+    }
+    setDebtorFormMode('form');
+  }
+
+  function openDebtorDetail(debtor: Debtor) {
+    setSelectedDebtor(debtor);
+    setDebtorFormMode('detail');
+  }
+
+  function openPaymentForm() {
+    setPaymentAmountInput('');
+    setPaymentNoteInput('');
+    setDebtorFormMode('payment');
+  }
+
+  async function handleSaveDebtor() {
+    const parsed = parseFloat(debtorAmountInput.replace(',', '.'));
+    if (!debtorNameInput.trim() || isNaN(parsed) || parsed <= 0) return;
+    const iconOpt = DEBTOR_ICONS[debtorIconIdx];
+    if (editingDebtor) {
+      await updateDebtor(editingDebtor.id, {
+        name: debtorNameInput.trim(),
+        totalAmount: parsed,
+        description: debtorDescInput.trim(),
+        icon: iconOpt.icon,
+        iconBg: iconOpt.bg,
+      });
+    } else {
+      const today = new Date();
+      const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      await addDebtor({
+        name: debtorNameInput.trim(),
+        totalAmount: parsed,
+        description: debtorDescInput.trim(),
+        date: dateStr,
+        icon: iconOpt.icon,
+        iconBg: iconOpt.bg,
+      });
+    }
+    setDebtorFormMode('list');
+    setEditingDebtor(null);
+  }
+
+  function handleDeleteDebtor(debtor: Debtor) {
+    Alert.alert(t('deleteDebtor'), t('confirmDeleteDebtor'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('deleteDebtor'),
+        style: 'destructive',
+        onPress: async () => {
+          await deleteDebtor(debtor.id);
+          setDebtorFormMode('list');
+          setSelectedDebtor(null);
+        },
+      },
+    ]);
+  }
+
+  async function handleSavePayment() {
+    if (!selectedDebtor) return;
+    const parsed = parseFloat(paymentAmountInput.replace(',', '.'));
+    if (isNaN(parsed) || parsed <= 0) return;
+    const remaining = getRemainingAmount(selectedDebtor.id);
+    if (parsed > remaining) {
+      Alert.alert(t('paymentExceedsDebt'));
+      return;
+    }
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    await addPayment({
+      debtorId: selectedDebtor.id,
+      amount: parsed,
+      date: dateStr,
+      note: paymentNoteInput.trim(),
+    });
+    setDebtorFormMode('detail');
+  }
+
+  function handleDeletePayment(payment: DebtorPayment) {
+    Alert.alert(t('deleteTransaction'), payment.note || t('registerPayment'), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('deleteTransaction'), style: 'destructive', onPress: () => deletePayment(payment.id) },
+    ]);
+  }
+
   // Card handlers
   function openCards() {
     setCardFormMode('list');
@@ -416,6 +552,14 @@ export default function ProfileScreen() {
             title={t('tags')}
             subtitle={t('tagsDesc')}
             onPress={openTags}
+            colors={c}
+          />
+          <View style={[styles.settingDivider, { backgroundColor: c.surfaceContainerLow }]} />
+          <SettingItem
+            icon="people-outline"
+            title={t('debtors')}
+            subtitle={t('debtorsDesc')}
+            onPress={openDebtors}
             colors={c}
           />
           <View style={[styles.settingDivider, { backgroundColor: c.surfaceContainerLow }]} />
@@ -1088,6 +1232,311 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Debtors Modal */}
+      <Modal visible={debtorsModalVisible} animationType="slide" transparent onRequestClose={() => {
+        if (debtorFormMode === 'form' || debtorFormMode === 'detail') setDebtorFormMode('list');
+        else if (debtorFormMode === 'payment') setDebtorFormMode('detail');
+        else setDebtorsModalVisible(false);
+      }}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity onPress={() => {
+                if (debtorFormMode === 'form' || debtorFormMode === 'detail') setDebtorFormMode('list');
+                else if (debtorFormMode === 'payment') setDebtorFormMode('detail');
+                else setDebtorsModalVisible(false);
+              }}>
+                <Ionicons name={debtorFormMode === 'list' ? 'close' : 'arrow-back'} size={24} color={c.onSurface} />
+              </TouchableOpacity>
+              <Text style={[styles.modalTitle, { color: c.onSurface }]}>
+                {debtorFormMode === 'form'
+                  ? (editingDebtor ? t('editDebtor') : t('addDebtor'))
+                  : debtorFormMode === 'detail'
+                    ? selectedDebtor?.name ?? ''
+                    : debtorFormMode === 'payment'
+                      ? t('registerPayment')
+                      : t('manageDebtors')}
+              </Text>
+              <View style={{ width: 24 }} />
+            </View>
+
+            {/* LIST VIEW */}
+            {debtorFormMode === 'list' && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {debtors.length === 0 ? (
+                  <Text style={[styles.emptyText, { color: c.onSurfaceVariant }]}>{t('noDebtors')}</Text>
+                ) : (
+                  debtors.map((debtor) => {
+                    const paid = getPaidAmount(debtor.id);
+                    const total = debtor.totalAmount;
+                    const progress = total > 0 ? paid / total : 0;
+                    const settled = isSettled(debtor.id);
+                    return (
+                      <TouchableOpacity
+                        key={debtor.id}
+                        style={styles.debtorListItem}
+                        onPress={() => openDebtorDetail(debtor)}
+                        activeOpacity={0.6}
+                      >
+                        <View style={[styles.debtorIcon, { backgroundColor: debtor.iconBg }]}>
+                          <Ionicons name={debtor.icon as keyof typeof Ionicons.glyphMap} size={20} color={DEBTOR_ICONS.find((o) => o.icon === debtor.icon)?.color || c.onSurface} />
+                        </View>
+                        <View style={styles.debtorInfo}>
+                          <View style={styles.debtorNameRow}>
+                            <Text style={[styles.debtorName, { color: c.onSurface }]}>{debtor.name}</Text>
+                            {settled && (
+                              <View style={[styles.settledBadge, { backgroundColor: c.primaryTint }]}>
+                                <Text style={[styles.settledBadgeText, { color: c.primary }]}>{t('settled')}</Text>
+                              </View>
+                            )}
+                          </View>
+                          <View style={styles.progressBarBg}>
+                            <View style={[styles.progressBarFill, { width: `${Math.min(progress * 100, 100)}%`, backgroundColor: c.primary }]} />
+                          </View>
+                          <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
+                            R$ {paid.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} / R$ {total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          </Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={18} color={c.onSurfaceVariant} />
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
+                <TouchableOpacity
+                  style={[styles.addButton, { borderColor: c.primary }]}
+                  onPress={() => openDebtorForm()}
+                >
+                  <Ionicons name="add" size={20} color={c.primary} />
+                  <Text style={[styles.addButtonText, { color: c.primary }]}>{t('addDebtor')}</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
+
+            {/* FORM VIEW */}
+            {debtorFormMode === 'form' && (
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('debtorName')}</Text>
+                <TextInput
+                  style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
+                  value={debtorNameInput}
+                  onChangeText={setDebtorNameInput}
+                  placeholder={t('debtorNamePlaceholder')}
+                  placeholderTextColor={c.onSurfaceVariant}
+                />
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('description')}</Text>
+                <TextInput
+                  style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
+                  value={debtorDescInput}
+                  onChangeText={setDebtorDescInput}
+                  placeholder={t('descriptionPlaceholder')}
+                  placeholderTextColor={c.onSurfaceVariant}
+                />
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('selectIcon')}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.iconPicker}>
+                  {DEBTOR_ICONS.map((opt, idx) => (
+                    <TouchableOpacity
+                      key={idx}
+                      onPress={() => setDebtorIconIdx(idx)}
+                      style={[
+                        styles.iconOption,
+                        { backgroundColor: opt.bg },
+                        debtorIconIdx === idx && { borderWidth: 2, borderColor: c.primary },
+                      ]}
+                    >
+                      <Ionicons name={opt.icon} size={20} color={opt.color} />
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('totalDebt')}</Text>
+                <View style={styles.amountRow}>
+                  <Text style={[styles.currencySign, { color: c.onSurfaceVariant }]}>R$</Text>
+                  <TextInput
+                    style={[styles.amountInput, { color: c.onSurface }]}
+                    value={debtorAmountInput}
+                    onChangeText={setDebtorAmountInput}
+                    keyboardType="decimal-pad"
+                    placeholder="0,00"
+                    placeholderTextColor={c.onSurfaceVariant}
+                  />
+                </View>
+
+                <TouchableOpacity activeOpacity={0.8} onPress={handleSaveDebtor} style={{ marginTop: Spacing.xl }}>
+                  <LinearGradient
+                    colors={[c.gradient.start, c.gradient.end]}
+                    style={styles.confirmButton}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <Text style={styles.confirmButtonText}>{t('save')}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                {editingDebtor && (
+                  <TouchableOpacity
+                    style={[styles.deleteButton, { borderColor: c.expenseRed }]}
+                    onPress={() => handleDeleteDebtor(editingDebtor)}
+                  >
+                    <Text style={[styles.deleteButtonText, { color: c.expenseRed }]}>{t('deleteDebtor')}</Text>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
+            )}
+
+            {/* DETAIL VIEW */}
+            {debtorFormMode === 'detail' && selectedDebtor && (() => {
+              const paid = getPaidAmount(selectedDebtor.id);
+              const remaining = getRemainingAmount(selectedDebtor.id);
+              const total = selectedDebtor.totalAmount;
+              const progress = total > 0 ? paid / total : 0;
+              const settled = isSettled(selectedDebtor.id);
+              const debtorPayments = getPaymentsForDebtor(selectedDebtor.id);
+              return (
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  <GlassCard style={{ marginBottom: Spacing.lg }}>
+                    <View style={styles.detailHeader}>
+                      <View style={[styles.debtorIcon, { backgroundColor: selectedDebtor.iconBg }]}>
+                        <Ionicons name={selectedDebtor.icon as keyof typeof Ionicons.glyphMap} size={24} color={DEBTOR_ICONS.find((o) => o.icon === selectedDebtor.icon)?.color || c.onSurface} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.debtorNameRow}>
+                          <Text style={[styles.detailName, { color: c.onSurface }]}>{selectedDebtor.name}</Text>
+                          {settled && (
+                            <View style={[styles.settledBadge, { backgroundColor: c.primaryTint }]}>
+                              <Text style={[styles.settledBadgeText, { color: c.primary }]}>{t('settled')}</Text>
+                            </View>
+                          )}
+                        </View>
+                        {selectedDebtor.description ? (
+                          <Text style={[styles.detailDesc, { color: c.onSurfaceVariant }]}>{selectedDebtor.description}</Text>
+                        ) : null}
+                      </View>
+                      <TouchableOpacity onPress={() => openDebtorForm(selectedDebtor)}>
+                        <Ionicons name="pencil-outline" size={20} color={c.onSurfaceVariant} />
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.progressBarBg}>
+                      <View style={[styles.progressBarFill, { width: `${Math.min(progress * 100, 100)}%`, backgroundColor: c.primary }]} />
+                    </View>
+
+                    <View style={styles.detailAmounts}>
+                      <View>
+                        <Text style={[styles.detailAmountLabel, { color: c.onSurfaceVariant }]}>{t('paidAmount')}</Text>
+                        <Text style={[styles.detailAmountValue, { color: c.incomeGreen }]}>
+                          R$ {paid.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={[styles.detailAmountLabel, { color: c.onSurfaceVariant }]}>{t('remainingAmount')}</Text>
+                        <Text style={[styles.detailAmountValue, { color: c.expenseRed }]}>
+                          R$ {remaining.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={[styles.detailAmountLabel, { color: c.onSurfaceVariant }]}>{t('totalDebt')}</Text>
+                        <Text style={[styles.detailAmountValue, { color: c.onSurface }]}>
+                          R$ {total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </Text>
+                      </View>
+                    </View>
+                  </GlassCard>
+
+                  {!settled && (
+                    <TouchableOpacity activeOpacity={0.8} onPress={openPaymentForm} style={{ marginBottom: Spacing.lg }}>
+                      <LinearGradient
+                        colors={[c.gradient.start, c.gradient.end]}
+                        style={styles.confirmButton}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                      >
+                        <Text style={styles.confirmButtonText}>{t('registerPayment')}</Text>
+                      </LinearGradient>
+                    </TouchableOpacity>
+                  )}
+
+                  <Text style={[styles.sectionLabel, { color: c.onSurfaceVariant }]}>{t('paymentHistory')}</Text>
+                  {debtorPayments.length === 0 ? (
+                    <Text style={[styles.emptyText, { color: c.onSurfaceVariant }]}>{t('noPayments')}</Text>
+                  ) : (
+                    debtorPayments.map((payment) => (
+                      <Swipeable
+                        key={payment.id}
+                        renderRightActions={() => (
+                          <TouchableOpacity
+                            style={[styles.swipeAction, styles.swipeDeleteAction]}
+                            onPress={() => handleDeletePayment(payment)}
+                          >
+                            <Ionicons name="trash-outline" size={22} color="#fff" />
+                          </TouchableOpacity>
+                        )}
+                        overshootRight={false}
+                      >
+                        <GlassCard style={styles.paymentCard}>
+                          <View style={styles.paymentRow}>
+                            <View>
+                              <Text style={[styles.paymentAmount, { color: c.incomeGreen }]}>
+                                +R$ {payment.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                              </Text>
+                              {payment.note ? (
+                                <Text style={[styles.paymentNote, { color: c.onSurfaceVariant }]}>{payment.note}</Text>
+                              ) : null}
+                            </View>
+                            <Text style={[styles.paymentDate, { color: c.onSurfaceVariant }]}>
+                              {payment.date.split('-').reverse().join('/')}
+                            </Text>
+                          </View>
+                        </GlassCard>
+                      </Swipeable>
+                    ))
+                  )}
+                </ScrollView>
+              );
+            })()}
+
+            {/* PAYMENT FORM VIEW */}
+            {debtorFormMode === 'payment' && (
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('amount')}</Text>
+                <View style={styles.amountRow}>
+                  <Text style={[styles.currencySign, { color: c.onSurfaceVariant }]}>R$</Text>
+                  <TextInput
+                    style={[styles.amountInput, { color: c.onSurface }]}
+                    value={paymentAmountInput}
+                    onChangeText={setPaymentAmountInput}
+                    keyboardType="decimal-pad"
+                    placeholder="0,00"
+                    placeholderTextColor={c.onSurfaceVariant}
+                  />
+                </View>
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('paymentNote')}</Text>
+                <TextInput
+                  style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
+                  value={paymentNoteInput}
+                  onChangeText={setPaymentNoteInput}
+                  placeholder={t('paymentNotePlaceholder')}
+                  placeholderTextColor={c.onSurfaceVariant}
+                />
+
+                <TouchableOpacity activeOpacity={0.8} onPress={handleSavePayment} style={{ marginTop: Spacing.xl }}>
+                  <LinearGradient
+                    colors={[c.gradient.start, c.gradient.end]}
+                    style={styles.confirmButton}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <Text style={styles.confirmButtonText}>{t('registerPayment')}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1334,5 +1783,92 @@ const styles = StyleSheet.create({
   swipeDeleteAction: {
     backgroundColor: '#c62828',
     borderRadius: BorderRadius.lg,
+  },
+
+  // Debtor modal
+  debtorListItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.md,
+  },
+  debtorIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  debtorInfo: { flex: 1 },
+  debtorNameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  debtorName: { fontSize: FontSize.lg, fontWeight: '600' },
+  debtorAmountText: { fontSize: FontSize.sm, marginTop: 4 },
+  settledBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.full,
+  },
+  settledBadgeText: { fontSize: FontSize.xs, fontWeight: '700' },
+  progressBarBg: {
+    height: 6,
+    backgroundColor: 'rgba(0,0,0,0.08)',
+    borderRadius: 3,
+    marginTop: Spacing.sm,
+    overflow: 'hidden',
+  },
+  progressBarFill: { height: 6, borderRadius: 3 },
+  detailHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  detailName: { fontSize: FontSize.xl, fontWeight: '700' },
+  detailDesc: { fontSize: FontSize.sm, marginTop: 2 },
+  detailAmounts: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: Spacing.lg,
+  },
+  detailAmountLabel: { fontSize: FontSize.xs, fontWeight: '500' },
+  detailAmountValue: { fontSize: FontSize.lg, fontWeight: '700', marginTop: 2 },
+  paymentCard: { marginBottom: Spacing.sm, padding: Spacing.md },
+  paymentRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  paymentAmount: { fontSize: FontSize.lg, fontWeight: '700' },
+  paymentNote: { fontSize: FontSize.sm, marginTop: 2 },
+  paymentDate: { fontSize: FontSize.sm },
+  deleteButton: {
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+    borderWidth: 1.5,
+    borderRadius: BorderRadius.lg,
+    marginTop: Spacing.lg,
+  },
+  deleteButtonText: { fontSize: FontSize.md, fontWeight: '600' },
+  iconPicker: { marginBottom: Spacing.lg },
+  iconOption: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.sm,
+  },
+  amountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+  },
+  currencySign: { fontSize: FontSize.lg, fontWeight: '600', marginRight: Spacing.sm },
+  amountInput: {
+    flex: 1,
+    fontSize: FontSize.lg,
+    fontWeight: '600',
+    paddingVertical: Spacing.md,
   },
 });
