@@ -9,6 +9,7 @@ import {
   TextInput,
   Alert,
   Image,
+  Switch,
 } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -96,6 +97,9 @@ export default function CalendarScreen() {
   const [showRecurrencePicker, setShowRecurrencePicker] = useState(false);
   const [txCardId, setTxCardId] = useState<string | undefined>(undefined);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [installmentEnabled, setInstallmentEnabled] = useState(false);
+  const [installmentCount, setInstallmentCount] = useState('');
+  const [installmentAmountType, setInstallmentAmountType] = useState<'total' | 'perInstallment'>('total');
   const openSwipeableRef = useRef<Swipeable | null>(null);
 
   const daysInMonth = getDaysInMonth(currentYear, currentMonth);
@@ -143,6 +147,9 @@ export default function CalendarScreen() {
     setShowDatePicker(false);
     setShowRecurrencePicker(false);
     setTxCardId(undefined);
+    setInstallmentEnabled(false);
+    setInstallmentCount('');
+    setInstallmentAmountType('total');
     setModalVisible(true);
   }
 
@@ -164,6 +171,15 @@ export default function CalendarScreen() {
     setTxCardId(tx.cardId);
     setShowDatePicker(false);
     setShowRecurrencePicker(false);
+    if (tx.installmentTotal) {
+      setInstallmentEnabled(true);
+      setInstallmentCount(String(tx.installmentTotal));
+      setInstallmentAmountType(tx.installmentAmountType || 'total');
+    } else {
+      setInstallmentEnabled(false);
+      setInstallmentCount('');
+      setInstallmentAmountType('total');
+    }
   }
 
   function openEditModal(tx: Transaction) {
@@ -196,10 +212,18 @@ export default function CalendarScreen() {
     const parsed = parseFloat(txAmount.replace(',', '.'));
     if (!txName.trim() || isNaN(parsed) || parsed <= 0) return;
 
+    const instCount = installmentEnabled ? parseInt(installmentCount, 10) : 0;
+    if (installmentEnabled && (isNaN(instCount) || instCount < 2)) return;
+
+    let perInstallmentAmount = parsed;
+    if (installmentEnabled && installmentAmountType === 'total') {
+      perInstallmentAmount = parsed / instCount;
+    }
+
     let finalAmount: number;
-    if (txType === 'income') finalAmount = parsed;
-    else if (txType === 'payment') finalAmount = -parsed;
-    else finalAmount = transferDir === 'in' ? parsed : -parsed;
+    if (txType === 'income') finalAmount = perInstallmentAmount;
+    else if (txType === 'payment') finalAmount = -perInstallmentAmount;
+    else finalAmount = transferDir === 'in' ? perInstallmentAmount : -perInstallmentAmount;
 
     const iconOpt = ICON_OPTIONS[selectedIconIdx];
     const data = {
@@ -211,6 +235,9 @@ export default function CalendarScreen() {
       iconBg: iconOpt.lightBg,
       recurrence: txRecurrence,
       cardId: txCardId || undefined,
+      installmentTotal: installmentEnabled ? instCount : undefined,
+      installmentCurrent: installmentEnabled ? 1 : undefined,
+      installmentAmountType: installmentEnabled ? installmentAmountType : undefined,
     };
 
     if (editingTx) {
@@ -306,6 +333,13 @@ export default function CalendarScreen() {
                 <Text style={[styles.txName, { color: c.onSurface }]}>{tx.name}</Text>
                 {tx.recurrence !== 'none' && (
                   <Ionicons name="repeat-outline" size={14} color={c.primary} />
+                )}
+                {tx.installmentTotal && (
+                  <View style={[styles.installmentBadge, { backgroundColor: c.primaryTint }]}>
+                    <Text style={[styles.installmentBadgeText, { color: c.primary }]}>
+                      {tx.installmentCurrent || 1}/{tx.installmentTotal}
+                    </Text>
+                  </View>
                 )}
               </View>
               {tx.description ? <Text style={[styles.txDesc, { color: c.onSurfaceVariant }]}>{tx.description}</Text> : null}
@@ -475,6 +509,7 @@ export default function CalendarScreen() {
       <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => { setModalVisible(false); setEditingTx(null); }}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: c.onSurface }]}>
                 {editingTx ? t('editTransaction') : t('addTransaction')}
@@ -719,6 +754,74 @@ export default function CalendarScreen() {
               </View>
             )}
 
+            {/* Installments */}
+            <View style={styles.installmentToggleRow}>
+              <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant, marginBottom: 0 }]}>{t('installments')}</Text>
+              <View style={styles.installmentToggleRight}>
+                <Text style={[styles.installmentToggleLabel, { color: c.onSurfaceVariant }]}>{t('installmentToggle')}</Text>
+                <Switch
+                  value={installmentEnabled}
+                  onValueChange={(val) => {
+                    setInstallmentEnabled(val);
+                    if (val && txRecurrence === 'none') setTxRecurrence('monthly');
+                    if (!val) setInstallmentCount('');
+                  }}
+                  trackColor={{ false: c.surfaceContainerHigh, true: c.primaryTint }}
+                  thumbColor={installmentEnabled ? c.primary : c.onSurfaceVariant}
+                />
+              </View>
+            </View>
+
+            {installmentEnabled && (
+              <View style={styles.installmentFields}>
+                <View style={styles.installmentCountRow}>
+                  <Text style={[styles.installmentCountLabel, { color: c.onSurfaceVariant }]}>{t('numberOfInstallments')}</Text>
+                  <TextInput
+                    style={[styles.installmentCountInput, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
+                    value={installmentCount}
+                    onChangeText={setInstallmentCount}
+                    keyboardType="number-pad"
+                    placeholder="12"
+                    placeholderTextColor={c.onSurfaceVariant}
+                  />
+                </View>
+                <View style={styles.installmentTypeToggle}>
+                  <TouchableOpacity
+                    style={[
+                      styles.installmentTypeBtn,
+                      { backgroundColor: c.surfaceContainerLow },
+                      installmentAmountType === 'total' && { backgroundColor: c.primaryTint },
+                    ]}
+                    onPress={() => setInstallmentAmountType('total')}
+                  >
+                    <Text style={[
+                      styles.installmentTypeBtnText,
+                      { color: c.onSurfaceVariant },
+                      installmentAmountType === 'total' && { color: c.primary, fontWeight: '600' },
+                    ]}>
+                      {t('totalValue')}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.installmentTypeBtn,
+                      { backgroundColor: c.surfaceContainerLow },
+                      installmentAmountType === 'perInstallment' && { backgroundColor: c.primaryTint },
+                    ]}
+                    onPress={() => setInstallmentAmountType('perInstallment')}
+                  >
+                    <Text style={[
+                      styles.installmentTypeBtnText,
+                      { color: c.onSurfaceVariant },
+                      installmentAmountType === 'perInstallment' && { color: c.primary, fontWeight: '600' },
+                    ]}>
+                      {t('perInstallment')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
             {/* Confirm */}
             <TouchableOpacity activeOpacity={0.8} onPress={handleConfirm} style={{ marginTop: Spacing.xl }}>
               <LinearGradient
@@ -730,6 +833,7 @@ export default function CalendarScreen() {
                 <Text style={styles.confirmButtonText}>{editingTx ? t('save') : t('confirmTransaction')}</Text>
               </LinearGradient>
             </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -842,6 +946,7 @@ const styles = StyleSheet.create({
   modalContent: {
     borderTopLeftRadius: BorderRadius.xl,
     borderTopRightRadius: BorderRadius.xl, padding: Spacing.xxl, paddingBottom: 40,
+    maxHeight: '90%',
   },
   modalHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
@@ -926,6 +1031,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md,
   },
   recurrenceOptionText: { fontSize: FontSize.md },
+
+  // Installments
+  installmentBadge: {
+    paddingHorizontal: 6, paddingVertical: 1,
+    borderRadius: BorderRadius.sm, marginLeft: 4,
+  },
+  installmentBadgeText: { fontSize: 10, fontWeight: '700' },
+  installmentToggleRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginTop: Spacing.lg,
+  },
+  installmentToggleRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  installmentToggleLabel: { fontSize: FontSize.sm, fontWeight: '500' },
+  installmentFields: { marginTop: Spacing.md },
+  installmentCountRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginBottom: Spacing.md,
+  },
+  installmentCountLabel: { fontSize: FontSize.sm, fontWeight: '500' },
+  installmentCountInput: {
+    width: 80, textAlign: 'center',
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
+    fontSize: FontSize.md, fontWeight: '600',
+  },
+  installmentTypeToggle: { flexDirection: 'row', gap: Spacing.sm },
+  installmentTypeBtn: {
+    flex: 1, alignItems: 'center',
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: BorderRadius.full,
+  },
+  installmentTypeBtnText: { fontSize: FontSize.sm },
 
   confirmButton: { borderRadius: BorderRadius.full, paddingVertical: Spacing.lg, alignItems: 'center' },
   confirmButtonText: { color: '#fff', fontSize: FontSize.lg, fontWeight: '600' },
