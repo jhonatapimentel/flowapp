@@ -382,7 +382,7 @@ export default function ProfileScreen() {
       amount: parsed,
       date: dateStr,
       note: paymentNoteInput.trim(),
-    });
+    }, t('debtorPayment', { name: selectedDebtor.name }));
     setDebtorFormMode('detail');
   }
 
@@ -1175,7 +1175,7 @@ export default function ProfileScreen() {
                         </Text>
                         {tag.isDefault && (
                           <View style={[styles.defaultBadge, { backgroundColor: c.primaryTint }]}>
-                            <Text style={[styles.defaultBadgeText, { color: c.primary }]}>default</Text>
+                            <Text style={[styles.defaultBadgeText, { color: c.primary }]}>{t('defaultTag')}</Text>
                           </View>
                         )}
                         <Ionicons name="chevron-forward" size={18} color={c.onSurfaceVariant} />
@@ -1291,7 +1291,7 @@ export default function ProfileScreen() {
                               </View>
                             )}
                           </View>
-                          <View style={styles.progressBarBg}>
+                          <View style={[styles.progressBarBg, { backgroundColor: c.surfaceContainerHigh }]}>
                             <View style={[styles.progressBarFill, { width: `${Math.min(progress * 100, 100)}%`, backgroundColor: c.primary }]} />
                           </View>
                           <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
@@ -1419,7 +1419,7 @@ export default function ProfileScreen() {
                       </TouchableOpacity>
                     </View>
 
-                    <View style={styles.progressBarBg}>
+                    <View style={[styles.progressBarBg, { backgroundColor: c.surfaceContainerHigh }]}>
                       <View style={[styles.progressBarFill, { width: `${Math.min(progress * 100, 100)}%`, backgroundColor: c.primary }]} />
                     </View>
 

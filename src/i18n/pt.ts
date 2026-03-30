@@ -204,6 +204,7 @@ export default {
   selectTags: 'TAGS',
   createTag: 'Criar nova tag',
   manageTags: 'Gerenciar Tags',
+  defaultTag: 'padrao',
   'tag.food': 'Alimentacao',
   'tag.transport': 'Transporte',
   'tag.leisure': 'Lazer',

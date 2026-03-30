@@ -27,7 +27,7 @@ interface DebtorContextType {
   addDebtor: (debtor: Omit<Debtor, 'id'>) => Promise<void>;
   updateDebtor: (id: string, data: Partial<Omit<Debtor, 'id'>>) => Promise<void>;
   deleteDebtor: (id: string) => Promise<void>;
-  addPayment: (payment: Omit<DebtorPayment, 'id'>) => Promise<void>;
+  addPayment: (payment: Omit<DebtorPayment, 'id'>, transactionName?: string) => Promise<void>;
   deletePayment: (id: string) => Promise<void>;
   getPaidAmount: (debtorId: string) => number;
   getRemainingAmount: (debtorId: string) => number;
@@ -100,14 +100,14 @@ export function DebtorProvider({ children }: { children: React.ReactNode }) {
     await persistPayments(payments.filter((p) => p.debtorId !== id));
   }
 
-  async function addPayment(payment: Omit<DebtorPayment, 'id'>) {
+  async function addPayment(payment: Omit<DebtorPayment, 'id'>, transactionName?: string) {
     const newPayment: DebtorPayment = { ...payment, id: Date.now().toString() };
     await persistPayments([...payments, newPayment]);
 
     const debtor = debtors.find((d) => d.id === payment.debtorId);
     if (debtor) {
       await addTransaction({
-        name: `Pagamento - ${debtor.name}`,
+        name: transactionName || `Pagamento - ${debtor.name}`,
         description: payment.note || '',
         amount: payment.amount,
         date: payment.date,

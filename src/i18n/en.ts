@@ -204,6 +204,7 @@ export default {
   selectTags: 'TAGS',
   createTag: 'Create new tag',
   manageTags: 'Manage Tags',
+  defaultTag: 'default',
   'tag.food': 'Food',
   'tag.transport': 'Transport',
   'tag.leisure': 'Leisure',
