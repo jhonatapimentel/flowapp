@@ -87,6 +87,11 @@ export default {
   editRecurringTitle: 'Recurring Transaction',
   editRecurringMsg: 'Edit only this occurrence or this and all future ones?',
   noTransactions: 'No transactions',
+  installments: 'INSTALLMENTS',
+  installmentToggle: 'Installments',
+  totalValue: 'Total value',
+  perInstallment: 'Per installment',
+  numberOfInstallments: 'Number of installments',
 
   // Savings Management
   savingsGoalsDesc: 'Manage your piggy banks',

@@ -87,6 +87,11 @@ export default {
   editRecurringTitle: 'Transação Recorrente',
   editRecurringMsg: 'Deseja editar somente esta ocorrência ou esta e todas as futuras?',
   noTransactions: 'Sem transações',
+  installments: 'PARCELAS',
+  installmentToggle: 'Parcelar',
+  totalValue: 'Valor total',
+  perInstallment: 'Valor da parcela',
+  numberOfInstallments: 'Nº de parcelas',
 
   // Savings Management
   savingsGoalsDesc: 'Gerencie seus cofrinhos',

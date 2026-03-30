@@ -16,6 +16,9 @@ export interface Transaction {
   skipped?: boolean;     // Skip marker for deleted single occurrences
   isVirtual?: boolean;   // Runtime-only: marks projected instances
   sourceId?: string;     // Runtime-only: source transaction ID for virtual instances
+  installmentTotal?: number;       // Total number of installments (e.g. 20)
+  installmentCurrent?: number;     // Current installment number (e.g. 1)
+  installmentAmountType?: 'total' | 'perInstallment';  // How the user entered the amount
 }
 
 interface TransactionContextType {
@@ -197,8 +200,14 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
         // Must be from before the target month
         if (txY > year || (txY === year && txM >= month)) continue;
 
+        const baseInstallment = tx.installmentCurrent || 1;
+        const hasInstallments = !!tx.installmentTotal;
+
         switch (tx.recurrence) {
           case 'monthly': {
+            const monthsDiff = (year - txY) * 12 + (month - txM);
+            const instCurrent = baseInstallment + monthsDiff;
+            if (hasInstallments && instCurrent > tx.installmentTotal!) break;
             const day = Math.min(txD, daysInMonth);
             const projDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             projections.push({
@@ -208,11 +217,15 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
               confirmed: false,
               isVirtual: true,
               sourceId: tx.id,
+              ...(hasInstallments && { installmentCurrent: instCurrent }),
             });
             break;
           }
           case 'yearly': {
             if (txM === month) {
+              const yearsDiff = year - txY;
+              const instCurrent = baseInstallment + yearsDiff;
+              if (hasInstallments && instCurrent > tx.installmentTotal!) break;
               const day = Math.min(txD, daysInMonth);
               const projDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
               projections.push({
@@ -222,6 +235,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
                 confirmed: false,
                 isVirtual: true,
                 sourceId: tx.id,
+                ...(hasInstallments && { installmentCurrent: instCurrent }),
               });
             }
             break;
@@ -232,6 +246,9 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
               const checkDate = new Date(year, month, d);
               const diffDays = Math.round((checkDate.getTime() - txDate.getTime()) / 86400000);
               if (diffDays > 0 && diffDays % 7 === 0) {
+                const weeksDiff = diffDays / 7;
+                const instCurrent = baseInstallment + weeksDiff;
+                if (hasInstallments && instCurrent > tx.installmentTotal!) continue;
                 const projDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 projections.push({
                   ...tx,
@@ -240,6 +257,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
                   confirmed: false,
                   isVirtual: true,
                   sourceId: tx.id,
+                  ...(hasInstallments && { installmentCurrent: instCurrent }),
                 });
               }
             }
@@ -250,6 +268,9 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
             for (let d = 1; d <= daysInMonth; d++) {
               const checkDate = new Date(year, month, d);
               if (checkDate > txDate) {
+                const daysDiff = Math.round((checkDate.getTime() - txDate.getTime()) / 86400000);
+                const instCurrent = baseInstallment + daysDiff;
+                if (hasInstallments && instCurrent > tx.installmentTotal!) continue;
                 const projDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 projections.push({
                   ...tx,
@@ -258,6 +279,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
                   confirmed: false,
                   isVirtual: true,
                   sourceId: tx.id,
+                  ...(hasInstallments && { installmentCurrent: instCurrent }),
                 });
               }
             }
