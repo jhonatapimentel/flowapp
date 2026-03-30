@@ -8,6 +8,7 @@ import { SavingsProvider } from '../src/context/SavingsContext';
 import { CardProvider } from '../src/context/CardContext';
 import { TagProvider } from '../src/context/TagContext';
 import { DebtorProvider } from '../src/context/DebtorContext';
+import { PlannedPurchaseProvider } from '../src/context/PlannedPurchaseContext';
 
 function ThemedApp() {
   const { themeMode } = useUser();
@@ -30,7 +31,9 @@ export default function RootLayout() {
           <SavingsProvider>
             <CardProvider>
               <DebtorProvider>
-                <ThemedApp />
+                <PlannedPurchaseProvider>
+                  <ThemedApp />
+                </PlannedPurchaseProvider>
               </DebtorProvider>
             </CardProvider>
           </SavingsProvider>
