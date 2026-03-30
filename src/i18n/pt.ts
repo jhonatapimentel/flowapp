@@ -214,6 +214,35 @@ export default {
   'tag.shopping': 'Compras',
   'tag.work': 'Trabalho',
 
+  // Planned Purchases
+  plannedPurchases: 'Compras Planejadas',
+  plannedPurchasesDesc: 'Gerenciar compras planejadas',
+  addPurchase: 'Adicionar Compra',
+  editPurchase: 'Editar Compra',
+  purchaseName: 'Nome da compra',
+  purchaseNamePlaceholder: 'ex: TV 70 polegadas',
+  targetValue: 'Valor alvo',
+  depositedAmount: 'Valor depositado',
+  readyToBuy: 'Pronto para comprar',
+  registerDeposit: 'Registrar Deposito',
+  depositNote: 'Observacao',
+  depositNotePlaceholder: 'ex: Deposito mensal',
+  depositHistory: 'Historico de Depositos',
+  noPurchases: 'Nenhuma compra planejada',
+  noDeposits: 'Nenhum deposito registrado',
+  deletePurchase: 'Excluir compra',
+  confirmDeletePurchase: 'Tem certeza que deseja excluir esta compra e todos os seus depositos?',
+  depositExceedsTarget: 'O valor excede o valor restante',
+  purchaseDeposit: 'Deposito - %{name}',
+  managePurchases: 'Gerenciar Compras',
+
+  // Home Screen Settings
+  homeScreen: 'Tela Inicial',
+  homeScreenDesc: 'Personalizar secoes da tela inicial',
+  showSavingsHome: 'Mostrar Cofrinhos no Inicio',
+  showDebtorsHome: 'Mostrar Devedores no Inicio',
+  showPurchasesHome: 'Mostrar Compras Planejadas no Inicio',
+
   // Months
   january: 'Janeiro',
   february: 'Fevereiro',
