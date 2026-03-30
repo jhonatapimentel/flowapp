@@ -90,3 +90,4 @@ npx expo run:android    # Build and run Android
 - Do not break the existing Context provider hierarchy in `_layout.tsx`
 - Do not add console.log statements — remove them before finishing
 - Do not use inline styles when theme constants exist for the same value
+- **Never** add `Co-Authored-By` or any Claude/AI co-author attribution in commits, branches, GitHub Projects, issues, PRs, or any other git/GitHub artifact
