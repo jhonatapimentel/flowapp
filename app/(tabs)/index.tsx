@@ -1,0 +1,499 @@
+import React, { useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+  TextInput,
+  Image,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import GlassCard from '../../src/components/GlassCard';
+import DonutChart from '../../src/components/DonutChart';
+import { useTranslation } from '../../src/i18n';
+import { useTransactions } from '../../src/context/TransactionContext';
+import { useSavings, SavingsGoal } from '../../src/context/SavingsContext';
+import { useUser } from '../../src/context/UserContext';
+import { Spacing, BorderRadius, FontSize } from '../../src/constants/theme';
+import { useThemeColors } from '../../src/hooks/useThemeColors';
+
+const MONTHS_KEYS = [
+  'january', 'february', 'march', 'april', 'may', 'june',
+  'july', 'august', 'september', 'october', 'november', 'december',
+] as const;
+
+export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
+  const { transactions, addTransaction, getTransactionsForMonth, getTransactionsForYear } = useTransactions();
+  const { goals, updateGoal } = useSavings();
+  const { profilePhoto } = useUser();
+  const c = useThemeColors();
+
+  const today = new Date();
+  const [periodMode, setPeriodMode] = useState<'month' | 'year'>('month');
+  const [currentMonth, setCurrentMonth] = useState(today.getMonth());
+  const [currentYear, setCurrentYear] = useState(today.getFullYear());
+
+  // Deposit modal state
+  const [depositModalVisible, setDepositModalVisible] = useState(false);
+  const [selectedGoal, setSelectedGoal] = useState<SavingsGoal | null>(null);
+  const [depositAmount, setDepositAmount] = useState('');
+
+  // Get filtered transactions based on period
+  const filteredTx = useMemo(() => {
+    return periodMode === 'month'
+      ? getTransactionsForMonth(currentYear, currentMonth)
+      : getTransactionsForYear(currentYear);
+  }, [periodMode, currentYear, currentMonth, getTransactionsForMonth, getTransactionsForYear]);
+
+  // Calculate confirmed (efetivado) totals
+  const { confirmedIncome, confirmedExpenses } = useMemo(() => {
+    let inc = 0, exp = 0;
+    for (const tx of filteredTx) {
+      if (tx.confirmed) {
+        if (tx.amount >= 0) inc += tx.amount;
+        else exp += Math.abs(tx.amount);
+      }
+    }
+    return { confirmedIncome: inc, confirmedExpenses: exp };
+  }, [filteredTx]);
+
+  // Calculate pending (previsto) totals
+  const { pendingIncome, pendingExpenses } = useMemo(() => {
+    let inc = 0, exp = 0;
+    for (const tx of filteredTx) {
+      if (!tx.confirmed) {
+        if (tx.amount >= 0) inc += tx.amount;
+        else exp += Math.abs(tx.amount);
+      }
+    }
+    return { pendingIncome: inc, pendingExpenses: exp };
+  }, [filteredTx]);
+
+  const confirmedBalance = confirmedIncome - confirmedExpenses;
+  const pendingBalance = pendingIncome - pendingExpenses;
+  const totalIncome = confirmedIncome + pendingIncome;
+  const totalExpenses = confirmedExpenses + pendingExpenses;
+  const balance = totalIncome - totalExpenses;
+  const spendingPercent = totalIncome > 0
+    ? Math.round(((totalIncome - totalExpenses) / totalIncome) * 100)
+    : 100;
+
+  function goToPrev() {
+    if (periodMode === 'month') {
+      if (currentMonth === 0) { setCurrentMonth(11); setCurrentYear(currentYear - 1); }
+      else setCurrentMonth(currentMonth - 1);
+    } else {
+      setCurrentYear(currentYear - 1);
+    }
+  }
+
+  function goToNext() {
+    if (periodMode === 'month') {
+      if (currentMonth === 11) { setCurrentMonth(0); setCurrentYear(currentYear + 1); }
+      else setCurrentMonth(currentMonth + 1);
+    } else {
+      setCurrentYear(currentYear + 1);
+    }
+  }
+
+  function openDepositModal(goal: SavingsGoal) {
+    setSelectedGoal(goal);
+    setDepositAmount('');
+    setDepositModalVisible(true);
+  }
+
+  async function handleDeposit() {
+    if (!selectedGoal) return;
+    const parsed = parseFloat(depositAmount.replace(',', '.'));
+    if (isNaN(parsed) || parsed <= 0) return;
+    await updateGoal(selectedGoal.id, { currentAmount: selectedGoal.currentAmount + parsed });
+    const todayDate = new Date();
+    const dateStr = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`;
+    await addTransaction({
+      name: `${t('savingsDeposit')} - ${selectedGoal.name}`,
+      description: `${selectedGoal.icon} ${selectedGoal.name}`,
+      amount: -parsed,
+      date: dateStr,
+      icon: 'trending-up-outline',
+      iconBg: '#e8f5e9',
+      recurrence: 'none',
+      confirmed: true,
+    });
+    setDepositModalVisible(false);
+  }
+
+  const periodLabel = periodMode === 'month'
+    ? `${t(MONTHS_KEYS[currentMonth])} ${currentYear}`
+    : `${currentYear}`;
+
+  return (
+    <View style={[styles.container, { backgroundColor: c.surface, paddingTop: insets.top }]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            {profilePhoto ? (
+              <Image source={{ uri: profilePhoto }} style={styles.avatar} />
+            ) : (
+              <LinearGradient colors={[c.gradient.start, c.gradient.end]} style={styles.avatar} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+                <Ionicons name="wallet-outline" size={18} color="#fff" />
+              </LinearGradient>
+            )}
+            <Text style={[styles.headerTitle, { color: c.onSurface }]}>{t('appName')}</Text>
+          </View>
+          {/* Period Toggle */}
+          <View style={[styles.periodToggle, { backgroundColor: c.surfaceContainerLow }]}>
+            <TouchableOpacity
+              style={[styles.periodBtn, periodMode === 'month' && { backgroundColor: c.surfaceContainerLowest }]}
+              onPress={() => setPeriodMode('month')}
+            >
+              <Text style={[styles.periodBtnText, { color: c.onSurfaceVariant }, periodMode === 'month' && { color: c.onSurface }]}>
+                {t('monthView')}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.periodBtn, periodMode === 'year' && { backgroundColor: c.surfaceContainerLowest }]}
+              onPress={() => setPeriodMode('year')}
+            >
+              <Text style={[styles.periodBtnText, { color: c.onSurfaceVariant }, periodMode === 'year' && { color: c.onSurface }]}>
+                {t('yearView')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Period Navigation */}
+        <View style={styles.periodNav}>
+          <TouchableOpacity onPress={goToPrev}>
+            <Ionicons name="chevron-back" size={20} color={c.onSurfaceVariant} />
+          </TouchableOpacity>
+          <Text style={[styles.periodLabel, { color: c.onSurface }]}>{periodLabel}</Text>
+          <TouchableOpacity onPress={goToNext}>
+            <Ionicons name="chevron-forward" size={20} color={c.onSurfaceVariant} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Balance */}
+        <GlassCard style={styles.balanceCard}>
+          <Text style={[styles.balanceLabel, { color: c.onSurfaceVariant }]}>{t('totalBalance')}</Text>
+          <Text style={[styles.balanceAmount, { color: c.onSurface }]}>
+            R$ {confirmedBalance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+          </Text>
+        </GlassCard>
+
+        {/* Confirmed Income / Expenses */}
+        <View style={styles.cardsRow}>
+          <GlassCard style={styles.miniCard}>
+            <View style={styles.miniCardHeader}>
+              <View style={[styles.miniCardIcon, { backgroundColor: c.primaryTint }]}>
+                <Ionicons name="arrow-down-outline" size={16} color={c.incomeGreen} />
+              </View>
+              <Text style={[styles.miniCardLabel, { color: c.onSurfaceVariant }]}>{t('income')}</Text>
+              <Ionicons name="checkmark-circle" size={14} color={c.incomeGreen} />
+            </View>
+            <Text style={[styles.miniCardValue, { color: c.incomeGreen }]}>
+              R$ {confirmedIncome.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+            </Text>
+          </GlassCard>
+          <GlassCard style={styles.miniCard}>
+            <View style={styles.miniCardHeader}>
+              <View style={[styles.miniCardIcon, { backgroundColor: 'rgba(164, 51, 55, 0.1)' }]}>
+                <Ionicons name="arrow-up-outline" size={16} color={c.expenseRed} />
+              </View>
+              <Text style={[styles.miniCardLabel, { color: c.onSurfaceVariant }]}>{t('expenses')}</Text>
+              <Ionicons name="checkmark-circle" size={14} color={c.incomeGreen} />
+            </View>
+            <Text style={[styles.miniCardValue, { color: c.expenseRed }]}>
+              R$ {confirmedExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+            </Text>
+          </GlassCard>
+        </View>
+
+        {/* Forecast (Previsto) - compact */}
+        <GlassCard style={styles.forecastCard}>
+          <View style={styles.forecastHeader}>
+            <Ionicons name="ellipse-outline" size={12} color={c.onSurfaceVariant} />
+            <Text style={[styles.forecastTitle, { color: c.onSurfaceVariant }]}>{t('forecast')}</Text>
+          </View>
+          <View style={styles.forecastRow}>
+            <View style={styles.forecastItem}>
+              <Text style={[styles.forecastItemLabel, { color: c.onSurfaceVariant }]}>{t('income')}</Text>
+              <Text style={[styles.forecastItemValue, { color: c.incomeGreen }]}>
+                +R$ {pendingIncome.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              </Text>
+            </View>
+            <View style={[styles.forecastDivider, { backgroundColor: c.surfaceContainerLow }]} />
+            <View style={styles.forecastItem}>
+              <Text style={[styles.forecastItemLabel, { color: c.onSurfaceVariant }]}>{t('expenses')}</Text>
+              <Text style={[styles.forecastItemValue, { color: c.expenseRed }]}>
+                -R$ {pendingExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              </Text>
+            </View>
+            <View style={[styles.forecastDivider, { backgroundColor: c.surfaceContainerLow }]} />
+            <View style={styles.forecastItem}>
+              <Text style={[styles.forecastItemLabel, { color: c.onSurfaceVariant }]}>{t('totalBalance')}</Text>
+              <Text style={[styles.forecastItemValue, { color: pendingBalance >= 0 ? c.incomeGreen : c.expenseRed }]}>
+                R$ {pendingBalance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              </Text>
+            </View>
+          </View>
+        </GlassCard>
+
+        {/* Spending Analysis */}
+        <GlassCard style={styles.analysisCard}>
+          <Text style={[styles.sectionTitle, { color: c.onSurface }]}>{t('spendingAnalysis')}</Text>
+          <View style={styles.analysisContent}>
+            <DonutChart
+              percentage={Math.max(0, Math.min(100, spendingPercent))}
+              centerSub={t('remaining')}
+            />
+            <View style={styles.analysisBars}>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <View style={styles.barLabelLeft}>
+                    <View style={[styles.barDot, { backgroundColor: c.incomeGreen }]} />
+                    <Text style={[styles.barLabel, { color: c.onSurfaceVariant }]}>{t('income')}</Text>
+                  </View>
+                  <Text style={[styles.barValue, { color: c.incomeGreen }]}>
+                    R$ {totalIncome.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  </Text>
+                </View>
+                <View style={[styles.barTrack, { backgroundColor: c.surfaceContainerLow }]}>
+                  <LinearGradient
+                    colors={[c.gradient.start, c.gradient.end]}
+                    style={[styles.barFill, { width: totalIncome > 0 ? '100%' : '0%' }]}
+                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                  />
+                </View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <View style={styles.barLabelLeft}>
+                    <View style={[styles.barDot, { backgroundColor: c.expenseRed }]} />
+                    <Text style={[styles.barLabel, { color: c.onSurfaceVariant }]}>{t('expenses')}</Text>
+                  </View>
+                  <Text style={[styles.barValue, { color: c.expenseRed }]}>
+                    R$ {totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  </Text>
+                </View>
+                <View style={[styles.barTrack, { backgroundColor: c.surfaceContainerLow }]}>
+                  <View style={[styles.barFillExpense, {
+                    backgroundColor: c.expenseRed,
+                    width: totalIncome > 0 ? `${Math.min(100, (totalExpenses / totalIncome) * 100)}%` : '0%',
+                  }]} />
+                </View>
+              </View>
+              <View style={[styles.balanceSummary, { borderTopColor: c.surfaceContainerLow }]}>
+                <Text style={[styles.balanceSummaryLabel, { color: c.onSurfaceVariant }]}>{t('totalBalance')}</Text>
+                <Text style={[styles.balanceSummaryValue, { color: balance >= 0 ? c.incomeGreen : c.expenseRed }]}>
+                  R$ {balance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </GlassCard>
+
+        {/* Savings Goals */}
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionHeaderLeft}>
+            <Text style={styles.cofrinhoIcon}>🐷</Text>
+            <Text style={[styles.sectionTitleInline, { color: c.onSurface }]}>{t('savingsGoals')}</Text>
+          </View>
+        </View>
+
+        {goals.length > 0 ? (
+          goals.map((goal) => {
+            const progress = goal.targetAmount > 0
+              ? Math.min(100, Math.round((goal.currentAmount / goal.targetAmount) * 100))
+              : 0;
+            return (
+              <TouchableOpacity key={goal.id} activeOpacity={0.7} onPress={() => openDepositModal(goal)}>
+                <GlassCard style={styles.goalCard}>
+                  <View style={styles.goalHeader}>
+                    <Text style={styles.goalIcon}>{goal.icon}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.goalName, { color: c.onSurface }]}>{goal.name}</Text>
+                      <View style={[styles.progressBarBg, { backgroundColor: c.surfaceContainerHigh }]}>
+                        <LinearGradient
+                          colors={[c.gradient.start, c.gradient.end]}
+                          style={[styles.progressBarFill, { width: `${progress}%` }]}
+                          start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                        />
+                      </View>
+                      <Text style={[styles.goalAmounts, { color: c.onSurfaceVariant }]}>
+                        R$ {goal.currentAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} {t('of')} R$ {goal.targetAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                      </Text>
+                    </View>
+                    <Text style={[styles.goalPercent, { color: c.primary }]}>{progress}%</Text>
+                  </View>
+                </GlassCard>
+              </TouchableOpacity>
+            );
+          })
+        ) : (
+          <GlassCard style={styles.goalCard}>
+            <Text style={[styles.emptyGoals, { color: c.onSurfaceVariant }]}>{t('noGoals')}</Text>
+          </GlassCard>
+        )}
+
+        <View style={{ height: Spacing.xl }} />
+      </ScrollView>
+
+      {/* Deposit Modal */}
+      <Modal visible={depositModalVisible} animationType="slide" transparent onRequestClose={() => setDepositModalVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: c.onSurface }]}>{t('addToGoal')}</Text>
+              <TouchableOpacity onPress={() => setDepositModalVisible(false)}>
+                <Ionicons name="close" size={24} color={c.onSurface} />
+              </TouchableOpacity>
+            </View>
+            {selectedGoal && (
+              <>
+                <View style={[styles.depositGoalInfo, { backgroundColor: c.surfaceContainerLow }]}>
+                  <Text style={styles.depositGoalIcon}>{selectedGoal.icon}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.depositGoalName, { color: c.onSurface }]}>{selectedGoal.name}</Text>
+                    <View style={[styles.depositProgressBg, { backgroundColor: c.surfaceContainerHigh }]}>
+                      <LinearGradient
+                        colors={[c.gradient.start, c.gradient.end]}
+                        style={[styles.depositProgressFill, {
+                          width: `${selectedGoal.targetAmount > 0 ? Math.min(100, Math.round((selectedGoal.currentAmount / selectedGoal.targetAmount) * 100)) : 0}%`,
+                        }]}
+                        start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                      />
+                    </View>
+                    <Text style={[styles.depositGoalAmounts, { color: c.onSurfaceVariant }]}>
+                      R$ {selectedGoal.currentAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} {t('of')} R$ {selectedGoal.targetAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('depositAmount')}</Text>
+                <View style={styles.depositAmountRow}>
+                  <Text style={[styles.depositCurrency, { color: c.onSurfaceVariant }]}>R$</Text>
+                  <TextInput
+                    style={[styles.depositAmountInput, { color: c.onSurface }]}
+                    value={depositAmount} onChangeText={setDepositAmount}
+                    keyboardType="decimal-pad" placeholder="0,00"
+                    placeholderTextColor={c.onSurfaceVariant} autoFocus
+                  />
+                </View>
+                <TouchableOpacity activeOpacity={0.8} onPress={handleDeposit}>
+                  <LinearGradient colors={[c.gradient.start, c.gradient.end]} style={styles.depositButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+                    <Ionicons name="trending-up-outline" size={20} color="#fff" />
+                    <Text style={styles.depositButtonText}>{t('deposit')}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  scrollContent: { paddingHorizontal: Spacing.xl, paddingBottom: Spacing.xxxl },
+  header: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    marginTop: Spacing.lg, marginBottom: Spacing.lg,
+  },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  avatar: { width: 36, height: 36, borderRadius: BorderRadius.full, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: FontSize.xl, fontWeight: '700' },
+
+  // Period toggle (same pill style as profile theme)
+  periodToggle: { flexDirection: 'row', borderRadius: BorderRadius.sm, padding: 2 },
+  periodBtn: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs + 2, borderRadius: BorderRadius.sm - 2 },
+  periodBtnText: { fontSize: FontSize.xs, fontWeight: '600' },
+
+  // Period navigation
+  periodNav: {
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
+    gap: Spacing.lg, marginBottom: Spacing.lg,
+  },
+  periodLabel: { fontSize: FontSize.lg, fontWeight: '700' },
+
+  // Balance
+  balanceCard: { marginBottom: Spacing.md },
+  balanceLabel: { fontSize: FontSize.xs, fontWeight: '600', letterSpacing: 1 },
+  balanceAmount: { fontSize: FontSize.xxxl, fontWeight: '700', marginTop: Spacing.xs },
+
+  // Mini cards row
+  cardsRow: { flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.md },
+  miniCard: { flex: 1 },
+  miniCardHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, marginBottom: Spacing.sm },
+  miniCardIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  miniCardLabel: { fontSize: FontSize.sm, fontWeight: '500', flex: 1 },
+  miniCardValue: { fontSize: FontSize.lg, fontWeight: '700' },
+
+  // Forecast compact
+  forecastCard: { marginBottom: Spacing.lg, paddingVertical: Spacing.md, paddingHorizontal: Spacing.lg },
+  forecastHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, marginBottom: Spacing.sm },
+  forecastTitle: { fontSize: FontSize.xs, fontWeight: '600', letterSpacing: 0.5 },
+  forecastRow: { flexDirection: 'row', alignItems: 'center' },
+  forecastItem: { flex: 1, alignItems: 'center' },
+  forecastItemLabel: { fontSize: FontSize.xs, marginBottom: 2 },
+  forecastItemValue: { fontSize: FontSize.sm, fontWeight: '700' },
+  forecastDivider: { width: 1, height: 28, marginHorizontal: Spacing.xs },
+
+  // Analysis
+  sectionTitle: { fontSize: FontSize.lg, fontWeight: '700', marginBottom: Spacing.md },
+  analysisCard: { marginBottom: Spacing.lg },
+  analysisContent: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg },
+  analysisBars: { flex: 1, gap: Spacing.lg },
+  barItem: { gap: Spacing.xs },
+  barLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  barLabelLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  barDot: { width: 8, height: 8, borderRadius: 4 },
+  barLabel: { fontSize: FontSize.sm, fontWeight: '500' },
+  barValue: { fontSize: FontSize.sm, fontWeight: '700' },
+  barTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  barFill: { height: 6, borderRadius: 3 },
+  barFillExpense: { height: 6, borderRadius: 3, opacity: 0.8 },
+  balanceSummary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, paddingTop: Spacing.sm },
+  balanceSummaryLabel: { fontSize: FontSize.xs, fontWeight: '600', letterSpacing: 0.5 },
+  balanceSummaryValue: { fontSize: FontSize.md, fontWeight: '800' },
+
+  // Cofrinhos
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.md },
+  sectionHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  cofrinhoIcon: { fontSize: 28 },
+  sectionTitleInline: { fontSize: FontSize.lg, fontWeight: '700' },
+  goalCard: { marginBottom: Spacing.md },
+  goalHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  goalIcon: { fontSize: 24 },
+  goalName: { fontSize: FontSize.md, fontWeight: '600', marginBottom: Spacing.xs },
+  progressBarBg: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  progressBarFill: { height: 6, borderRadius: 3 },
+  goalAmounts: { fontSize: FontSize.xs, marginTop: Spacing.xs },
+  goalPercent: { fontSize: FontSize.md, fontWeight: '700' },
+  emptyGoals: { textAlign: 'center', fontSize: FontSize.md },
+
+  // Deposit Modal
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  modalContent: { borderTopLeftRadius: BorderRadius.xl, borderTopRightRadius: BorderRadius.xl, padding: Spacing.xxl, paddingBottom: 40 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.xxl },
+  modalTitle: { fontSize: FontSize.xxl, fontWeight: '700' },
+  depositGoalInfo: { flexDirection: 'row', alignItems: 'center', borderRadius: BorderRadius.lg, padding: Spacing.lg, marginBottom: Spacing.xxl },
+  depositGoalIcon: { fontSize: 32, marginRight: Spacing.md },
+  depositGoalName: { fontSize: FontSize.md, fontWeight: '700', marginBottom: Spacing.xs },
+  depositProgressBg: { height: 5, borderRadius: 3, overflow: 'hidden' },
+  depositProgressFill: { height: 5, borderRadius: 3 },
+  depositGoalAmounts: { fontSize: FontSize.xs, marginTop: Spacing.xs },
+  fieldLabel: { fontSize: FontSize.xs, fontWeight: '600', letterSpacing: 1, marginBottom: Spacing.sm },
+  depositAmountRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: Spacing.xxl },
+  depositCurrency: { fontSize: FontSize.xxl, fontWeight: '600', marginRight: Spacing.sm },
+  depositAmountInput: { fontSize: FontSize.xxxl, fontWeight: '700', flex: 1, padding: 0 },
+  depositButton: { borderRadius: BorderRadius.full, paddingVertical: Spacing.lg, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: Spacing.sm },
+  depositButtonText: { fontSize: FontSize.lg, fontWeight: '600', color: '#fff' },
+});
