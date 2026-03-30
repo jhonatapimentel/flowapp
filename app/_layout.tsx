@@ -6,6 +6,8 @@ import { UserProvider, useUser } from '../src/context/UserContext';
 import { TransactionProvider } from '../src/context/TransactionContext';
 import { SavingsProvider } from '../src/context/SavingsContext';
 import { CardProvider } from '../src/context/CardContext';
+import { TagProvider } from '../src/context/TagContext';
+import { DebtorProvider } from '../src/context/DebtorContext';
 
 function ThemedApp() {
   const { themeMode } = useUser();
@@ -23,13 +25,17 @@ function ThemedApp() {
 export default function RootLayout() {
   return (
     <UserProvider>
-      <TransactionProvider>
-        <SavingsProvider>
-          <CardProvider>
-            <ThemedApp />
-          </CardProvider>
-        </SavingsProvider>
-      </TransactionProvider>
+      <TagProvider>
+        <TransactionProvider>
+          <SavingsProvider>
+            <CardProvider>
+              <DebtorProvider>
+                <ThemedApp />
+              </DebtorProvider>
+            </CardProvider>
+          </SavingsProvider>
+        </TransactionProvider>
+      </TagProvider>
     </UserProvider>
   );
 }
