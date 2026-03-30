@@ -75,10 +75,10 @@ assets/                 # App icons and splash screen
 ## Commands
 
 ```bash
-npx expo start          # Start dev server
-npx expo start --android # Start with Android
-npx expo start --web    # Start web version
-npx expo run:android    # Build and run Android
+npm start               # Start dev server (port 8082, cache limpo)
+npm run android         # Build and run Android (dev)
+npm run web             # Start web version
+npm run build:apk       # Gerar APK release local
 ```
 
 ## Do NOT
