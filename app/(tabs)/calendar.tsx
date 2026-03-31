@@ -22,6 +22,7 @@ import { useCards } from '../../src/context/CardContext';
 import { Spacing, BorderRadius, FontSize } from '../../src/constants/theme';
 import { useThemeColors } from '../../src/hooks/useThemeColors';
 import { useUser } from '../../src/context/UserContext';
+import { useTags } from '../../src/context/TagContext';
 
 const MONTHS = [
   'january', 'february', 'march', 'april', 'may', 'june',
@@ -72,6 +73,7 @@ export default function CalendarScreen() {
     getTransactionsForDate, getTransactionsForMonth,
   } = useTransactions();
   const { cards } = useCards();
+  const { tags, getTagsByIds } = useTags();
   const c = useThemeColors();
   const { profilePhoto, themeMode } = useUser();
 
@@ -100,6 +102,7 @@ export default function CalendarScreen() {
   const [installmentEnabled, setInstallmentEnabled] = useState(false);
   const [installmentCount, setInstallmentCount] = useState('');
   const [installmentAmountType, setInstallmentAmountType] = useState<'total' | 'perInstallment'>('total');
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const openSwipeableRef = useRef<Swipeable | null>(null);
 
   const daysInMonth = getDaysInMonth(currentYear, currentMonth);
@@ -150,6 +153,7 @@ export default function CalendarScreen() {
     setInstallmentEnabled(false);
     setInstallmentCount('');
     setInstallmentAmountType('total');
+    setSelectedTagIds([]);
     setModalVisible(true);
   }
 
@@ -180,6 +184,7 @@ export default function CalendarScreen() {
       setInstallmentCount('');
       setInstallmentAmountType('total');
     }
+    setSelectedTagIds(tx.tagIds || []);
   }
 
   function openEditModal(tx: Transaction) {
@@ -238,6 +243,7 @@ export default function CalendarScreen() {
       installmentTotal: installmentEnabled ? instCount : undefined,
       installmentCurrent: installmentEnabled ? 1 : undefined,
       installmentAmountType: installmentEnabled ? installmentAmountType : undefined,
+      tagIds: selectedTagIds.length > 0 ? selectedTagIds : undefined,
     };
 
     if (editingTx) {
@@ -355,6 +361,18 @@ export default function CalendarScreen() {
                   </View>
                 );
               })()}
+              {tx.tagIds && tx.tagIds.length > 0 && (
+                <View style={styles.txTagsRow}>
+                  {getTagsByIds(tx.tagIds).map((tag) => (
+                    <View key={tag.id} style={[styles.txTagBadge, { backgroundColor: tag.color + '20' }]}>
+                      <View style={[styles.txTagDot, { backgroundColor: tag.color }]} />
+                      <Text style={[styles.txTagText, { color: tag.color }]}>
+                        {tag.isDefault ? t(tag.name) : tag.name}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
             </View>
             <View style={styles.txRight}>
               <Text style={[styles.txAmount, { color: isIncome ? c.incomeGreen : c.expenseRed }]}>
@@ -643,6 +661,33 @@ export default function CalendarScreen() {
                 </ScrollView>
               </>
             )}
+
+            {/* Tag Selector */}
+            <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('selectTags')}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tagPicker}>
+              {tags.map((tag) => {
+                const isSelected = selectedTagIds.includes(tag.id);
+                const displayName = tag.isDefault ? t(tag.name) : tag.name;
+                return (
+                  <TouchableOpacity
+                    key={tag.id}
+                    onPress={() => {
+                      setSelectedTagIds((prev) =>
+                        isSelected ? prev.filter((id) => id !== tag.id) : [...prev, tag.id],
+                      );
+                    }}
+                    style={[
+                      styles.tagOption,
+                      { backgroundColor: tag.color + '20' },
+                      isSelected && { borderWidth: 2, borderColor: tag.color },
+                    ]}
+                  >
+                    <View style={[styles.tagDot, { backgroundColor: tag.color }]} />
+                    <Text style={[styles.tagOptionText, { color: c.onSurface }]}>{displayName}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
 
             {/* Amount */}
             <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('amount')}</Text>
@@ -1066,4 +1111,29 @@ const styles = StyleSheet.create({
 
   confirmButton: { borderRadius: BorderRadius.full, paddingVertical: Spacing.lg, alignItems: 'center' },
   confirmButtonText: { color: '#fff', fontSize: FontSize.lg, fontWeight: '600' },
+
+  // Tag selector
+  tagPicker: { marginBottom: Spacing.md },
+  tagOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.full,
+    marginRight: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  tagDot: { width: 8, height: 8, borderRadius: 4 },
+  tagOptionText: { fontSize: FontSize.sm, fontWeight: '500' },
+  txTagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
+  txTagBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.full,
+    gap: 3,
+  },
+  txTagDot: { width: 6, height: 6, borderRadius: 3 },
+  txTagText: { fontSize: 10, fontWeight: '600' },
 });

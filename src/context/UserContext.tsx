@@ -15,6 +15,16 @@ const DEFAULT_NOTIF_PREFS: NotificationPreferences = {
   goalReminders: true,
 };
 
+const DEFAULT_HOME_VISIBLE: Record<string, boolean> = {
+  savings: true,
+  debtors: true,
+  purchases: true,
+};
+
+const DEFAULT_HOME_ORDER: string[] = [
+  'balance', 'incomeExpenses', 'forecast', 'analysis', 'savings', 'debtors', 'purchases',
+];
+
 interface UserContextType {
   userName: string | null;
   setUserName: (name: string) => Promise<void>;
@@ -28,6 +38,10 @@ interface UserContextType {
   setThemeMode: (mode: 'light' | 'dark') => void;
   notificationPrefs: NotificationPreferences;
   setNotificationPrefs: (prefs: NotificationPreferences) => Promise<void>;
+  homeVisibleSections: Record<string, boolean>;
+  setHomeVisibleSections: (sections: Record<string, boolean>) => Promise<void>;
+  homeSectionOrder: string[];
+  setHomeSectionOrder: (order: string[]) => Promise<void>;
 }
 
 const UserContext = createContext<UserContextType>({
@@ -43,6 +57,10 @@ const UserContext = createContext<UserContextType>({
   setThemeMode: () => {},
   notificationPrefs: DEFAULT_NOTIF_PREFS,
   setNotificationPrefs: async () => {},
+  homeVisibleSections: DEFAULT_HOME_VISIBLE,
+  setHomeVisibleSections: async () => {},
+  homeSectionOrder: DEFAULT_HOME_ORDER,
+  setHomeSectionOrder: async () => {},
 });
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
@@ -52,6 +70,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocale] = useState<'pt' | 'en'>('pt');
   const [themeMode, setThemeModeState] = useState<'light' | 'dark'>('light');
   const [notificationPrefs, setNotifPrefsState] = useState<NotificationPreferences>(DEFAULT_NOTIF_PREFS);
+  const [homeVisibleSections, setHomeVisibleState] = useState<Record<string, boolean>>(DEFAULT_HOME_VISIBLE);
+  const [homeSectionOrder, setHomeSectionOrderState] = useState<string[]>(DEFAULT_HOME_ORDER);
 
   useEffect(() => {
     loadUser();
@@ -59,12 +79,14 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   async function loadUser() {
     try {
-      const [name, photo, savedLocale, savedTheme, savedNotif] = await Promise.all([
+      const [name, photo, savedLocale, savedTheme, savedNotif, savedHomeVisible, savedHomeOrder] = await Promise.all([
         AsyncStorage.getItem('@flow_user_name'),
         AsyncStorage.getItem('@flow_profile_photo'),
         AsyncStorage.getItem('@flow_locale'),
         AsyncStorage.getItem('@flow_theme_mode'),
         AsyncStorage.getItem('@flow_notification_prefs'),
+        AsyncStorage.getItem('@flow_home_visible_sections'),
+        AsyncStorage.getItem('@flow_home_section_order'),
       ]);
       if (name) setUserNameState(name);
       if (photo) setProfilePhotoState(photo);
@@ -72,6 +94,20 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       if (savedTheme === 'light' || savedTheme === 'dark') setThemeModeState(savedTheme);
       if (savedNotif) {
         try { setNotifPrefsState(JSON.parse(savedNotif)); } catch {}
+      }
+      if (savedHomeVisible) {
+        try { setHomeVisibleState(JSON.parse(savedHomeVisible)); } catch {}
+      }
+      if (savedHomeOrder) {
+        try {
+          const parsed = JSON.parse(savedHomeOrder);
+          if (Array.isArray(parsed)) {
+            const knownIds = DEFAULT_HOME_ORDER;
+            const valid = parsed.filter((id: string) => knownIds.includes(id));
+            const missing = knownIds.filter((id) => !valid.includes(id));
+            setHomeSectionOrderState([...valid, ...missing]);
+          }
+        } catch {}
       }
     } finally {
       setIsLoading(false);
@@ -110,6 +146,16 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem('@flow_notification_prefs', JSON.stringify(prefs));
   }
 
+  async function handleSetHomeVisibleSections(sections: Record<string, boolean>) {
+    setHomeVisibleState(sections);
+    await AsyncStorage.setItem('@flow_home_visible_sections', JSON.stringify(sections));
+  }
+
+  async function handleSetHomeSectionOrder(order: string[]) {
+    setHomeSectionOrderState(order);
+    await AsyncStorage.setItem('@flow_home_section_order', JSON.stringify(order));
+  }
+
   return (
     <UserContext.Provider
       value={{
@@ -125,6 +171,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         setThemeMode: handleSetThemeMode,
         notificationPrefs,
         setNotificationPrefs: handleSetNotifPrefs,
+        homeVisibleSections,
+        setHomeVisibleSections: handleSetHomeVisibleSections,
+        homeSectionOrder,
+        setHomeSectionOrder: handleSetHomeSectionOrder,
       }}
     >
       {children}

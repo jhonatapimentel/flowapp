@@ -19,6 +19,7 @@ export interface Transaction {
   installmentTotal?: number;       // Total number of installments (e.g. 20)
   installmentCurrent?: number;     // Current installment number (e.g. 1)
   installmentAmountType?: 'total' | 'perInstallment';  // How the user entered the amount
+  tagIds?: string[];
 }
 
 interface TransactionContextType {
