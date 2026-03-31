@@ -23,6 +23,7 @@ import { useSavings, SavingsGoal } from '../../src/context/SavingsContext';
 import { useCards, CreditCard } from '../../src/context/CardContext';
 import { useTags, Tag } from '../../src/context/TagContext';
 import { useDebtors, Debtor, DebtorPayment } from '../../src/context/DebtorContext';
+import { usePlannedPurchases, PlannedPurchase, PlannedPurchaseDeposit } from '../../src/context/PlannedPurchaseContext';
 import { useTranslation } from '../../src/i18n';
 import { Spacing, BorderRadius, FontSize } from '../../src/constants/theme';
 import { useThemeColors } from '../../src/hooks/useThemeColors';
@@ -39,6 +40,17 @@ const TAG_COLORS = [
   '#4CAF50', '#2196F3', '#9C27B0', '#F44336',
   '#FF9800', '#00BCD4', '#E91E63', '#607D8B',
   '#795548', '#3F51B5',
+];
+
+const PURCHASE_ICONS: { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }[] = [
+  { icon: 'tv-outline', color: '#1565c0', bg: '#e3f2fd' },
+  { icon: 'phone-portrait-outline', color: '#7b1fa2', bg: '#f3e5f5' },
+  { icon: 'car-outline', color: '#c62828', bg: '#ffebee' },
+  { icon: 'home-outline', color: '#2e7d32', bg: '#e8f5e9' },
+  { icon: 'laptop-outline', color: '#00838f', bg: '#e0f7fa' },
+  { icon: 'bicycle-outline', color: '#e65100', bg: '#fff3e0' },
+  { icon: 'game-controller-outline', color: '#ad1457', bg: '#fce4ec' },
+  { icon: 'camera-outline', color: '#283593', bg: '#e8eaf6' },
 ];
 
 const DEBTOR_ICONS: { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }[] = [
@@ -107,6 +119,25 @@ export default function ProfileScreen() {
     addPayment, deletePayment, getPaidAmount, getRemainingAmount,
     isSettled, getPaymentsForDebtor,
   } = useDebtors();
+
+  const {
+    purchases, addPurchase, updatePurchase, deletePurchase,
+    addDeposit, deleteDeposit, getDepositedAmount,
+    getRemainingAmount: getPurchaseRemaining, isReady,
+    getDepositsForPurchase,
+  } = usePlannedPurchases();
+
+  // Purchases modal state
+  const [purchasesModalVisible, setPurchasesModalVisible] = useState(false);
+  const [purchaseFormMode, setPurchaseFormMode] = useState<'list' | 'form' | 'detail' | 'deposit'>('list');
+  const [editingPurchase, setEditingPurchase] = useState<PlannedPurchase | null>(null);
+  const [selectedPurchase, setSelectedPurchase] = useState<PlannedPurchase | null>(null);
+  const [purchaseNameInput, setPurchaseNameInput] = useState('');
+  const [purchaseAmountInput, setPurchaseAmountInput] = useState('');
+  const [purchaseDescInput, setPurchaseDescInput] = useState('');
+  const [purchaseIconIdx, setPurchaseIconIdx] = useState(0);
+  const [depositAmountInput, setDepositAmountInput] = useState('');
+  const [depositNoteInput, setDepositNoteInput] = useState('');
 
   // Debtors modal state
   const [debtorsModalVisible, setDebtorsModalVisible] = useState(false);
@@ -393,6 +424,113 @@ export default function ProfileScreen() {
     ]);
   }
 
+  // Purchase handlers
+  function openPurchases() {
+    setPurchasesModalVisible(true);
+    setPurchaseFormMode('list');
+    setEditingPurchase(null);
+    setSelectedPurchase(null);
+  }
+
+  function openPurchaseForm(purchase?: PlannedPurchase) {
+    if (purchase) {
+      setEditingPurchase(purchase);
+      setPurchaseNameInput(purchase.name);
+      setPurchaseAmountInput(String(purchase.targetAmount));
+      setPurchaseDescInput(purchase.description);
+      const idx = PURCHASE_ICONS.findIndex((o) => o.icon === purchase.icon);
+      setPurchaseIconIdx(idx >= 0 ? idx : 0);
+    } else {
+      setEditingPurchase(null);
+      setPurchaseNameInput('');
+      setPurchaseAmountInput('');
+      setPurchaseDescInput('');
+      setPurchaseIconIdx(0);
+    }
+    setPurchaseFormMode('form');
+  }
+
+  function openPurchaseDetail(purchase: PlannedPurchase) {
+    setSelectedPurchase(purchase);
+    setPurchaseFormMode('detail');
+  }
+
+  function openDepositForm() {
+    setDepositAmountInput('');
+    setDepositNoteInput('');
+    setPurchaseFormMode('deposit');
+  }
+
+  async function handleSavePurchase() {
+    const parsed = parseFloat(purchaseAmountInput.replace(',', '.'));
+    if (!purchaseNameInput.trim() || isNaN(parsed) || parsed <= 0) return;
+    const iconOpt = PURCHASE_ICONS[purchaseIconIdx];
+    if (editingPurchase) {
+      await updatePurchase(editingPurchase.id, {
+        name: purchaseNameInput.trim(),
+        targetAmount: parsed,
+        description: purchaseDescInput.trim(),
+        icon: iconOpt.icon,
+        iconBg: iconOpt.bg,
+      });
+    } else {
+      const today = new Date();
+      const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      await addPurchase({
+        name: purchaseNameInput.trim(),
+        targetAmount: parsed,
+        description: purchaseDescInput.trim(),
+        date: dateStr,
+        icon: iconOpt.icon,
+        iconBg: iconOpt.bg,
+      });
+    }
+    setPurchaseFormMode('list');
+    setEditingPurchase(null);
+  }
+
+  function handleDeletePurchase(purchase: PlannedPurchase) {
+    Alert.alert(t('deletePurchase'), t('confirmDeletePurchase'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('deletePurchase'),
+        style: 'destructive',
+        onPress: async () => {
+          await deletePurchase(purchase.id);
+          setPurchaseFormMode('list');
+          setSelectedPurchase(null);
+        },
+      },
+    ]);
+  }
+
+  async function handleSaveDeposit() {
+    if (!selectedPurchase) return;
+    const parsed = parseFloat(depositAmountInput.replace(',', '.'));
+    if (isNaN(parsed) || parsed <= 0) return;
+    const remaining = getPurchaseRemaining(selectedPurchase.id);
+    if (parsed > remaining) {
+      Alert.alert(t('depositExceedsTarget'));
+      return;
+    }
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    await addDeposit({
+      purchaseId: selectedPurchase.id,
+      amount: parsed,
+      date: dateStr,
+      note: depositNoteInput.trim(),
+    }, t('purchaseDeposit', { name: selectedPurchase.name }));
+    setPurchaseFormMode('detail');
+  }
+
+  function handleDeleteDeposit(deposit: PlannedPurchaseDeposit) {
+    Alert.alert(t('deleteTransaction'), deposit.note || t('registerDeposit'), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('deleteTransaction'), style: 'destructive', onPress: () => deleteDeposit(deposit.id) },
+    ]);
+  }
+
   // Card handlers
   function openCards() {
     setCardFormMode('list');
@@ -560,6 +698,14 @@ export default function ProfileScreen() {
             title={t('debtors')}
             subtitle={t('debtorsDesc')}
             onPress={openDebtors}
+            colors={c}
+          />
+          <View style={[styles.settingDivider, { backgroundColor: c.surfaceContainerLow }]} />
+          <SettingItem
+            icon="bag-outline"
+            title={t('plannedPurchases')}
+            subtitle={t('plannedPurchasesDesc')}
+            onPress={openPurchases}
             colors={c}
           />
           <View style={[styles.settingDivider, { backgroundColor: c.surfaceContainerLow }]} />
@@ -1530,6 +1676,311 @@ export default function ProfileScreen() {
                     end={{ x: 1, y: 1 }}
                   >
                     <Text style={styles.confirmButtonText}>{t('registerPayment')}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* ===== Planned Purchases Modal ===== */}
+      <Modal visible={purchasesModalVisible} animationType="slide" transparent onRequestClose={() => {
+        if (purchaseFormMode === 'form' || purchaseFormMode === 'detail') setPurchaseFormMode('list');
+        else if (purchaseFormMode === 'deposit') setPurchaseFormMode('detail');
+        else setPurchasesModalVisible(false);
+      }}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity onPress={() => {
+                if (purchaseFormMode === 'form' || purchaseFormMode === 'detail') setPurchaseFormMode('list');
+                else if (purchaseFormMode === 'deposit') setPurchaseFormMode('detail');
+                else setPurchasesModalVisible(false);
+              }}>
+                <Ionicons name={purchaseFormMode === 'list' ? 'close' : 'arrow-back'} size={24} color={c.onSurface} />
+              </TouchableOpacity>
+              <Text style={[styles.modalTitle, { color: c.onSurface }]}>
+                {purchaseFormMode === 'form'
+                  ? (editingPurchase ? t('editPurchase') : t('addPurchase'))
+                  : purchaseFormMode === 'detail'
+                    ? selectedPurchase?.name ?? ''
+                    : purchaseFormMode === 'deposit'
+                      ? t('registerDeposit')
+                      : t('managePurchases')}
+              </Text>
+              <View style={{ width: 24 }} />
+            </View>
+
+            {/* LIST VIEW */}
+            {purchaseFormMode === 'list' && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {purchases.length === 0 ? (
+                  <Text style={[styles.emptyText, { color: c.onSurfaceVariant }]}>{t('noPurchases')}</Text>
+                ) : (
+                  purchases.map((purchase) => {
+                    const deposited = getDepositedAmount(purchase.id);
+                    const total = purchase.targetAmount;
+                    const progress = total > 0 ? deposited / total : 0;
+                    const ready = isReady(purchase.id);
+                    return (
+                      <TouchableOpacity
+                        key={purchase.id}
+                        style={styles.debtorListItem}
+                        onPress={() => openPurchaseDetail(purchase)}
+                        activeOpacity={0.6}
+                      >
+                        <View style={[styles.debtorIcon, { backgroundColor: purchase.iconBg }]}>
+                          <Ionicons name={purchase.icon as keyof typeof Ionicons.glyphMap} size={20} color={PURCHASE_ICONS.find((o) => o.icon === purchase.icon)?.color || c.onSurface} />
+                        </View>
+                        <View style={styles.debtorInfo}>
+                          <View style={styles.debtorNameRow}>
+                            <Text style={[styles.debtorName, { color: c.onSurface }]}>{purchase.name}</Text>
+                            {ready && (
+                              <View style={[styles.settledBadge, { backgroundColor: c.primaryTint }]}>
+                                <Text style={[styles.settledBadgeText, { color: c.primary }]}>{t('readyToBuy')}</Text>
+                              </View>
+                            )}
+                          </View>
+                          <View style={[styles.progressBarBg, { backgroundColor: c.surfaceContainerHigh }]}>
+                            <View style={[styles.progressBarFill, { width: `${Math.min(progress * 100, 100)}%`, backgroundColor: c.primary }]} />
+                          </View>
+                          <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
+                            R$ {deposited.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} / R$ {total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          </Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={18} color={c.onSurfaceVariant} />
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
+                <TouchableOpacity
+                  style={[styles.addButton, { borderColor: c.primary }]}
+                  onPress={() => openPurchaseForm()}
+                >
+                  <Ionicons name="add" size={20} color={c.primary} />
+                  <Text style={[styles.addButtonText, { color: c.primary }]}>{t('addPurchase')}</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
+
+            {/* FORM VIEW */}
+            {purchaseFormMode === 'form' && (
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('purchaseName')}</Text>
+                <TextInput
+                  style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
+                  value={purchaseNameInput}
+                  onChangeText={setPurchaseNameInput}
+                  placeholder={t('purchaseNamePlaceholder')}
+                  placeholderTextColor={c.onSurfaceVariant}
+                />
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('description')}</Text>
+                <TextInput
+                  style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
+                  value={purchaseDescInput}
+                  onChangeText={setPurchaseDescInput}
+                  placeholder={t('descriptionPlaceholder')}
+                  placeholderTextColor={c.onSurfaceVariant}
+                />
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('selectIcon')}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.iconPicker}>
+                  {PURCHASE_ICONS.map((opt, idx) => (
+                    <TouchableOpacity
+                      key={idx}
+                      onPress={() => setPurchaseIconIdx(idx)}
+                      style={[
+                        styles.iconOption,
+                        { backgroundColor: opt.bg },
+                        purchaseIconIdx === idx && { borderWidth: 2, borderColor: c.primary },
+                      ]}
+                    >
+                      <Ionicons name={opt.icon} size={20} color={opt.color} />
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('targetValue')}</Text>
+                <View style={styles.amountRow}>
+                  <Text style={[styles.currencySign, { color: c.onSurfaceVariant }]}>R$</Text>
+                  <TextInput
+                    style={[styles.amountInput, { color: c.onSurface }]}
+                    value={purchaseAmountInput}
+                    onChangeText={setPurchaseAmountInput}
+                    keyboardType="decimal-pad"
+                    placeholder="0,00"
+                    placeholderTextColor={c.onSurfaceVariant}
+                  />
+                </View>
+
+                <TouchableOpacity activeOpacity={0.8} onPress={handleSavePurchase} style={{ marginTop: Spacing.xl }}>
+                  <LinearGradient
+                    colors={[c.gradient.start, c.gradient.end]}
+                    style={styles.confirmButton}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <Text style={styles.confirmButtonText}>{t('save')}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                {editingPurchase && (
+                  <TouchableOpacity
+                    style={[styles.deleteButton, { borderColor: c.expenseRed }]}
+                    onPress={() => handleDeletePurchase(editingPurchase)}
+                  >
+                    <Text style={[styles.deleteButtonText, { color: c.expenseRed }]}>{t('deletePurchase')}</Text>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
+            )}
+
+            {/* DETAIL VIEW */}
+            {purchaseFormMode === 'detail' && selectedPurchase && (() => {
+              const deposited = getDepositedAmount(selectedPurchase.id);
+              const remaining = getPurchaseRemaining(selectedPurchase.id);
+              const total = selectedPurchase.targetAmount;
+              const progress = total > 0 ? deposited / total : 0;
+              const ready = isReady(selectedPurchase.id);
+              const purchaseDeposits = getDepositsForPurchase(selectedPurchase.id);
+              return (
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  <GlassCard style={{ marginBottom: Spacing.lg }}>
+                    <View style={styles.detailHeader}>
+                      <View style={[styles.debtorIcon, { backgroundColor: selectedPurchase.iconBg }]}>
+                        <Ionicons name={selectedPurchase.icon as keyof typeof Ionicons.glyphMap} size={24} color={PURCHASE_ICONS.find((o) => o.icon === selectedPurchase.icon)?.color || c.onSurface} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.debtorNameRow}>
+                          <Text style={[styles.detailName, { color: c.onSurface }]}>{selectedPurchase.name}</Text>
+                          {ready && (
+                            <View style={[styles.settledBadge, { backgroundColor: c.primaryTint }]}>
+                              <Text style={[styles.settledBadgeText, { color: c.primary }]}>{t('readyToBuy')}</Text>
+                            </View>
+                          )}
+                        </View>
+                        {selectedPurchase.description ? (
+                          <Text style={[styles.detailDesc, { color: c.onSurfaceVariant }]}>{selectedPurchase.description}</Text>
+                        ) : null}
+                      </View>
+                      <TouchableOpacity onPress={() => openPurchaseForm(selectedPurchase)}>
+                        <Ionicons name="pencil-outline" size={20} color={c.onSurfaceVariant} />
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={[styles.progressBarBg, { backgroundColor: c.surfaceContainerHigh }]}>
+                      <View style={[styles.progressBarFill, { width: `${Math.min(progress * 100, 100)}%`, backgroundColor: c.primary }]} />
+                    </View>
+
+                    <View style={styles.detailAmounts}>
+                      <View>
+                        <Text style={[styles.detailAmountLabel, { color: c.onSurfaceVariant }]}>{t('depositedAmount')}</Text>
+                        <Text style={[styles.detailAmountValue, { color: c.incomeGreen }]}>
+                          R$ {deposited.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={[styles.detailAmountLabel, { color: c.onSurfaceVariant }]}>{t('remainingAmount')}</Text>
+                        <Text style={[styles.detailAmountValue, { color: c.expenseRed }]}>
+                          R$ {remaining.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={[styles.detailAmountLabel, { color: c.onSurfaceVariant }]}>{t('targetValue')}</Text>
+                        <Text style={[styles.detailAmountValue, { color: c.onSurface }]}>
+                          R$ {total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </Text>
+                      </View>
+                    </View>
+                  </GlassCard>
+
+                  {!ready && (
+                    <TouchableOpacity activeOpacity={0.8} onPress={openDepositForm} style={{ marginBottom: Spacing.lg }}>
+                      <LinearGradient
+                        colors={[c.gradient.start, c.gradient.end]}
+                        style={styles.confirmButton}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                      >
+                        <Text style={styles.confirmButtonText}>{t('registerDeposit')}</Text>
+                      </LinearGradient>
+                    </TouchableOpacity>
+                  )}
+
+                  <Text style={[styles.sectionLabel, { color: c.onSurfaceVariant }]}>{t('depositHistory')}</Text>
+                  {purchaseDeposits.length === 0 ? (
+                    <Text style={[styles.emptyText, { color: c.onSurfaceVariant }]}>{t('noDeposits')}</Text>
+                  ) : (
+                    purchaseDeposits.map((deposit) => (
+                      <Swipeable
+                        key={deposit.id}
+                        renderRightActions={() => (
+                          <TouchableOpacity
+                            style={[styles.swipeAction, styles.swipeDeleteAction]}
+                            onPress={() => handleDeleteDeposit(deposit)}
+                          >
+                            <Ionicons name="trash-outline" size={22} color="#fff" />
+                          </TouchableOpacity>
+                        )}
+                        overshootRight={false}
+                      >
+                        <GlassCard style={styles.paymentCard}>
+                          <View style={styles.paymentRow}>
+                            <View>
+                              <Text style={[styles.paymentAmount, { color: c.incomeGreen }]}>
+                                +R$ {deposit.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                              </Text>
+                              {deposit.note ? (
+                                <Text style={[styles.paymentNote, { color: c.onSurfaceVariant }]}>{deposit.note}</Text>
+                              ) : null}
+                            </View>
+                            <Text style={[styles.paymentDate, { color: c.onSurfaceVariant }]}>
+                              {deposit.date.split('-').reverse().join('/')}
+                            </Text>
+                          </View>
+                        </GlassCard>
+                      </Swipeable>
+                    ))
+                  )}
+                </ScrollView>
+              );
+            })()}
+
+            {/* DEPOSIT FORM VIEW */}
+            {purchaseFormMode === 'deposit' && (
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('amount')}</Text>
+                <View style={styles.amountRow}>
+                  <Text style={[styles.currencySign, { color: c.onSurfaceVariant }]}>R$</Text>
+                  <TextInput
+                    style={[styles.amountInput, { color: c.onSurface }]}
+                    value={depositAmountInput}
+                    onChangeText={setDepositAmountInput}
+                    keyboardType="decimal-pad"
+                    placeholder="0,00"
+                    placeholderTextColor={c.onSurfaceVariant}
+                  />
+                </View>
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('depositNote')}</Text>
+                <TextInput
+                  style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
+                  value={depositNoteInput}
+                  onChangeText={setDepositNoteInput}
+                  placeholder={t('depositNotePlaceholder')}
+                  placeholderTextColor={c.onSurfaceVariant}
+                />
+
+                <TouchableOpacity activeOpacity={0.8} onPress={handleSaveDeposit} style={{ marginTop: Spacing.xl }}>
+                  <LinearGradient
+                    colors={[c.gradient.start, c.gradient.end]}
+                    style={styles.confirmButton}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <Text style={styles.confirmButtonText}>{t('registerDeposit')}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
               </ScrollView>
