@@ -108,6 +108,8 @@ export default function ProfileScreen() {
     setThemeMode,
     notificationPrefs,
     setNotificationPrefs,
+    homeVisibleSections,
+    setHomeVisibleSections,
   } = useUser();
   const c = useThemeColors();
   const { t } = useTranslation();
@@ -182,6 +184,9 @@ export default function ProfileScreen() {
 
   // Notification settings modal state
   const [notifModalVisible, setNotifModalVisible] = useState(false);
+
+  // Home settings modal state
+  const [homeSettingsVisible, setHomeSettingsVisible] = useState(false);
 
   // Account / Edit Profile modal state
   const [accountModalVisible, setAccountModalVisible] = useState(false);
@@ -706,6 +711,14 @@ export default function ProfileScreen() {
             title={t('plannedPurchases')}
             subtitle={t('plannedPurchasesDesc')}
             onPress={openPurchases}
+            colors={c}
+          />
+          <View style={[styles.settingDivider, { backgroundColor: c.surfaceContainerLow }]} />
+          <SettingItem
+            icon="home-outline"
+            title={t('homeScreen')}
+            subtitle={t('homeScreenDesc')}
+            onPress={() => setHomeSettingsVisible(true)}
             colors={c}
           />
           <View style={[styles.settingDivider, { backgroundColor: c.surfaceContainerLow }]} />
@@ -1988,6 +2001,49 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Home Settings Modal */}
+      <Modal visible={homeSettingsVisible} animationType="slide" transparent onRequestClose={() => setHomeSettingsVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity onPress={() => setHomeSettingsVisible(false)}>
+                <Ionicons name="close" size={24} color={c.onSurface} />
+              </TouchableOpacity>
+              <Text style={[styles.modalTitle, { color: c.onSurface }]}>{t('homeScreen')}</Text>
+              <View style={{ width: 24 }} />
+            </View>
+
+            <View style={styles.toggleItem}>
+              <Text style={[styles.toggleLabel, { color: c.onSurface }]}>{t('showSavingsHome')}</Text>
+              <Switch
+                value={homeVisibleSections.savings !== false}
+                onValueChange={(val) => setHomeVisibleSections({ ...homeVisibleSections, savings: val })}
+                trackColor={{ false: c.surfaceContainerHigh, true: c.primaryTint }}
+                thumbColor={homeVisibleSections.savings !== false ? c.primary : c.onSurfaceVariant}
+              />
+            </View>
+            <View style={styles.toggleItem}>
+              <Text style={[styles.toggleLabel, { color: c.onSurface }]}>{t('showDebtorsHome')}</Text>
+              <Switch
+                value={homeVisibleSections.debtors !== false}
+                onValueChange={(val) => setHomeVisibleSections({ ...homeVisibleSections, debtors: val })}
+                trackColor={{ false: c.surfaceContainerHigh, true: c.primaryTint }}
+                thumbColor={homeVisibleSections.debtors !== false ? c.primary : c.onSurfaceVariant}
+              />
+            </View>
+            <View style={styles.toggleItem}>
+              <Text style={[styles.toggleLabel, { color: c.onSurface }]}>{t('showPurchasesHome')}</Text>
+              <Switch
+                value={homeVisibleSections.purchases !== false}
+                onValueChange={(val) => setHomeVisibleSections({ ...homeVisibleSections, purchases: val })}
+                trackColor={{ false: c.surfaceContainerHigh, true: c.primaryTint }}
+                thumbColor={homeVisibleSections.purchases !== false ? c.primary : c.onSurfaceVariant}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -2322,4 +2378,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     paddingVertical: Spacing.md,
   },
+  toggleItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+  },
+  toggleLabel: { fontSize: FontSize.lg, fontWeight: '500' },
 });
