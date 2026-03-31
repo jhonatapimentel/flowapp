@@ -27,7 +27,7 @@ interface PlannedPurchaseContextType {
   addPurchase: (purchase: Omit<PlannedPurchase, 'id'>) => Promise<void>;
   updatePurchase: (id: string, data: Partial<Omit<PlannedPurchase, 'id'>>) => Promise<void>;
   deletePurchase: (id: string) => Promise<void>;
-  addDeposit: (deposit: Omit<PlannedPurchaseDeposit, 'id'>, transactionName?: string) => Promise<void>;
+  addDeposit: (deposit: Omit<PlannedPurchaseDeposit, 'id'>, transactionName: string) => Promise<void>;
   deleteDeposit: (id: string) => Promise<void>;
   getDepositedAmount: (purchaseId: string) => number;
   getRemainingAmount: (purchaseId: string) => number;
@@ -100,14 +100,14 @@ export function PlannedPurchaseProvider({ children }: { children: React.ReactNod
     await persistDeposits(deposits.filter((d) => d.purchaseId !== id));
   }
 
-  async function addDeposit(deposit: Omit<PlannedPurchaseDeposit, 'id'>, transactionName?: string) {
+  async function addDeposit(deposit: Omit<PlannedPurchaseDeposit, 'id'>, transactionName: string) {
     const newDeposit: PlannedPurchaseDeposit = { ...deposit, id: Date.now().toString() };
     await persistDeposits([...deposits, newDeposit]);
 
     const purchase = purchases.find((p) => p.id === deposit.purchaseId);
     if (purchase) {
       await addTransaction({
-        name: transactionName || `Deposito - ${purchase.name}`,
+        name: transactionName,
         description: deposit.note || '',
         amount: -deposit.amount,
         date: deposit.date,
