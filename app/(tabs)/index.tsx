@@ -21,6 +21,7 @@ import { useSavings, SavingsGoal } from '../../src/context/SavingsContext';
 import { useUser } from '../../src/context/UserContext';
 import { useDebtors, Debtor } from '../../src/context/DebtorContext';
 import { usePlannedPurchases, PlannedPurchase } from '../../src/context/PlannedPurchaseContext';
+import { usePlanner } from '../../src/context/PlannerContext';
 import { Spacing, BorderRadius, FontSize } from '../../src/constants/theme';
 import { useThemeColors } from '../../src/hooks/useThemeColors';
 
@@ -48,6 +49,12 @@ export default function HomeScreen() {
     getRemainingAmount: getPurchaseRemaining,
     isReady: isPurchaseReady,
   } = usePlannedPurchases();
+  const {
+    planners, getEstimatedTotal: getPlannerEstimated,
+    getActualTotal: getPlannerActual,
+    getPaidCount: getPlannerPaidCount,
+    getItemCount: getPlannerItemCount,
+  } = usePlanner();
 
   const today = new Date();
   const [periodMode, setPeriodMode] = useState<'month' | 'year'>('month');
@@ -492,6 +499,50 @@ export default function HomeScreen() {
     );
   }
 
+  function renderPlanner() {
+    if (planners.length === 0) return null;
+    return (
+      <View>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionHeaderLeft}>
+            <Ionicons name="clipboard-outline" size={24} color={c.primary} />
+            <Text style={[styles.sectionTitleInline, { color: c.onSurface }]}>{t('planner')}</Text>
+          </View>
+        </View>
+        {planners.map((planner) => {
+          const estimated = getPlannerEstimated(planner.id);
+          const actual = getPlannerActual(planner.id);
+          const paidCount = getPlannerPaidCount(planner.id);
+          const itemCount = getPlannerItemCount(planner.id);
+          const progress = itemCount > 0 ? Math.round((paidCount / itemCount) * 100) : 0;
+          return (
+            <GlassCard key={planner.id} style={styles.goalCard}>
+              <View style={styles.goalHeader}>
+                <View style={[styles.sectionItemIcon, { backgroundColor: planner.iconBg }]}>
+                  <Ionicons name={planner.icon as keyof typeof Ionicons.glyphMap} size={20} color={c.onSurface} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.goalName, { color: c.onSurface }]}>{planner.name}</Text>
+                  <View style={[styles.progressBarBg, { backgroundColor: c.surfaceContainerHigh }]}>
+                    <LinearGradient
+                      colors={[c.gradient.start, c.gradient.end]}
+                      style={[styles.progressBarFill, { width: `${progress}%` }]}
+                      start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                    />
+                  </View>
+                  <Text style={[styles.goalAmounts, { color: c.onSurfaceVariant }]}>
+                    R$ {actual.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} / R$ {estimated.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  </Text>
+                </View>
+                <Text style={[styles.goalPercent, { color: c.primary }]}>{paidCount}/{itemCount}</Text>
+              </View>
+            </GlassCard>
+          );
+        })}
+      </View>
+    );
+  }
+
   // --- Section config for DraggableSections ---
 
   const ALWAYS_VISIBLE = ['balance', 'incomeExpenses', 'forecast', 'analysis'];
@@ -504,6 +555,7 @@ export default function HomeScreen() {
     savings: renderSavings,
     debtors: renderDebtors,
     purchases: renderPurchases,
+    planner: renderPlanner,
   };
 
   const visibleSections = homeSectionOrder.filter((id) => {
