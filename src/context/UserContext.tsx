@@ -19,10 +19,11 @@ const DEFAULT_HOME_VISIBLE: Record<string, boolean> = {
   savings: true,
   debtors: true,
   purchases: true,
+  planner: true,
 };
 
 const DEFAULT_HOME_ORDER: string[] = [
-  'balance', 'incomeExpenses', 'forecast', 'analysis', 'savings', 'debtors', 'purchases',
+  'balance', 'incomeExpenses', 'forecast', 'analysis', 'savings', 'debtors', 'purchases', 'planner',
 ];
 
 interface UserContextType {
