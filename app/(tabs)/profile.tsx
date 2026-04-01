@@ -24,6 +24,7 @@ import { useCards, CreditCard } from '../../src/context/CardContext';
 import { useTags, Tag } from '../../src/context/TagContext';
 import { useDebtors, Debtor, DebtorPayment } from '../../src/context/DebtorContext';
 import { usePlannedPurchases, PlannedPurchase, PlannedPurchaseDeposit } from '../../src/context/PlannedPurchaseContext';
+import { usePlanner, Planner, PlannerItem } from '../../src/context/PlannerContext';
 import { useTranslation } from '../../src/i18n';
 import { Spacing, BorderRadius, FontSize } from '../../src/constants/theme';
 import { useThemeColors } from '../../src/hooks/useThemeColors';
@@ -62,6 +63,17 @@ const DEBTOR_ICONS: { icon: keyof typeof Ionicons.glyphMap; color: string; bg: s
   { icon: 'construct-outline', color: '#00838f', bg: '#e0f7fa' },
   { icon: 'cash-outline', color: '#2e7d32', bg: '#e8f5e9' },
   { icon: 'restaurant-outline', color: '#e65100', bg: '#fff3e0' },
+];
+
+const PLANNER_ICONS: { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }[] = [
+  { icon: 'airplane-outline', color: '#1565c0', bg: '#e3f2fd' },
+  { icon: 'gift-outline', color: '#7b1fa2', bg: '#f3e5f5' },
+  { icon: 'home-outline', color: '#2e7d32', bg: '#e8f5e9' },
+  { icon: 'car-outline', color: '#c62828', bg: '#ffebee' },
+  { icon: 'restaurant-outline', color: '#e65100', bg: '#fff3e0' },
+  { icon: 'school-outline', color: '#00838f', bg: '#e0f7fa' },
+  { icon: 'calendar-outline', color: '#283593', bg: '#e8eaf6' },
+  { icon: 'cart-outline', color: '#ad1457', bg: '#fce4ec' },
 ];
 
 interface SettingItemProps {
@@ -129,6 +141,12 @@ export default function ProfileScreen() {
     getDepositsForPurchase,
   } = usePlannedPurchases();
 
+  const {
+    planners, addPlanner: addPlannerCtx, updatePlanner: updatePlannerCtx, deletePlanner: deletePlannerCtx,
+    addItem: addPlannerItem, updateItem: updatePlannerItem, deleteItem: deletePlannerItem,
+    markAsPaid, getEstimatedTotal, getActualTotal, getPaidCount, getItemCount, getItemsForPlanner,
+  } = usePlanner();
+
   // Purchases modal state
   const [purchasesModalVisible, setPurchasesModalVisible] = useState(false);
   const [purchaseFormMode, setPurchaseFormMode] = useState<'list' | 'form' | 'detail' | 'deposit'>('list');
@@ -187,6 +205,22 @@ export default function ProfileScreen() {
 
   // Home settings modal state
   const [homeSettingsVisible, setHomeSettingsVisible] = useState(false);
+
+  // Planner modal state
+  const [plannerModalVisible, setPlannerModalVisible] = useState(false);
+  const [plannerFormMode, setPlannerFormMode] = useState<'list' | 'form' | 'detail' | 'itemForm' | 'payForm'>('list');
+  const [editingPlanner, setEditingPlanner] = useState<Planner | null>(null);
+  const [selectedPlanner, setSelectedPlanner] = useState<Planner | null>(null);
+  const [plannerNameInput, setPlannerNameInput] = useState('');
+  const [plannerIconIdx, setPlannerIconIdx] = useState(0);
+  const [editingItem, setEditingItem] = useState<PlannerItem | null>(null);
+  const [selectedItem, setSelectedItem] = useState<PlannerItem | null>(null);
+  const [itemNameInput, setItemNameInput] = useState('');
+  const [itemAmountInput, setItemAmountInput] = useState('');
+  const [itemNoteInput, setItemNoteInput] = useState('');
+  const [payAmountInput, setPayAmountInput] = useState('');
+  const [payNoteInput, setPayNoteInput] = useState('');
+  const [payCreateTx, setPayCreateTx] = useState(false);
 
   // Account / Edit Profile modal state
   const [accountModalVisible, setAccountModalVisible] = useState(false);
@@ -536,6 +570,135 @@ export default function ProfileScreen() {
     ]);
   }
 
+  // Planner handlers
+  function openPlanner() {
+    setPlannerModalVisible(true);
+    setPlannerFormMode('list');
+    setEditingPlanner(null);
+    setSelectedPlanner(null);
+  }
+
+  function openPlannerForm(planner?: Planner) {
+    if (planner) {
+      setEditingPlanner(planner);
+      setPlannerNameInput(planner.name);
+      const idx = PLANNER_ICONS.findIndex((o) => o.icon === planner.icon);
+      setPlannerIconIdx(idx >= 0 ? idx : 0);
+    } else {
+      setEditingPlanner(null);
+      setPlannerNameInput('');
+      setPlannerIconIdx(0);
+    }
+    setPlannerFormMode('form');
+  }
+
+  function openPlannerDetail(planner: Planner) {
+    setSelectedPlanner(planner);
+    setPlannerFormMode('detail');
+  }
+
+  async function handleSavePlanner() {
+    if (!plannerNameInput.trim()) return;
+    const iconOpt = PLANNER_ICONS[plannerIconIdx];
+    if (editingPlanner) {
+      await updatePlannerCtx(editingPlanner.id, {
+        name: plannerNameInput.trim(),
+        icon: iconOpt.icon,
+        iconBg: iconOpt.bg,
+      });
+      if (selectedPlanner?.id === editingPlanner.id) {
+        setSelectedPlanner({ ...editingPlanner, name: plannerNameInput.trim(), icon: iconOpt.icon, iconBg: iconOpt.bg });
+      }
+    } else {
+      await addPlannerCtx({
+        name: plannerNameInput.trim(),
+        icon: iconOpt.icon,
+        iconBg: iconOpt.bg,
+      });
+    }
+    setPlannerFormMode(editingPlanner ? 'detail' : 'list');
+    setEditingPlanner(null);
+  }
+
+  function handleDeletePlanner(planner: Planner) {
+    Alert.alert(t('deletePlanner'), t('confirmDeletePlanner'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('deletePlanner'),
+        style: 'destructive',
+        onPress: async () => {
+          await deletePlannerCtx(planner.id);
+          setPlannerFormMode('list');
+        },
+      },
+    ]);
+  }
+
+  function openItemForm(item?: PlannerItem) {
+    if (item) {
+      setEditingItem(item);
+      setItemNameInput(item.name);
+      setItemAmountInput(String(item.estimatedAmount));
+      setItemNoteInput(item.note || '');
+    } else {
+      setEditingItem(null);
+      setItemNameInput('');
+      setItemAmountInput('');
+      setItemNoteInput('');
+    }
+    setPlannerFormMode('itemForm');
+  }
+
+  async function handleSaveItem() {
+    const parsed = parseFloat(itemAmountInput.replace(',', '.'));
+    if (!itemNameInput.trim() || isNaN(parsed) || parsed <= 0) return;
+    if (!selectedPlanner) return;
+    if (editingItem) {
+      await updatePlannerItem(editingItem.id, {
+        name: itemNameInput.trim(),
+        estimatedAmount: parsed,
+        note: itemNoteInput.trim() || undefined,
+      });
+    } else {
+      await addPlannerItem({
+        plannerId: selectedPlanner.id,
+        name: itemNameInput.trim(),
+        estimatedAmount: parsed,
+        note: itemNoteInput.trim() || undefined,
+      });
+    }
+    setPlannerFormMode('detail');
+    setEditingItem(null);
+  }
+
+  function handleDeleteItem(item: PlannerItem) {
+    Alert.alert(t('deleteItem'), t('confirmDeleteItem'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('deleteItem'),
+        style: 'destructive',
+        onPress: () => deletePlannerItem(item.id),
+      },
+    ]);
+  }
+
+  function openPayForm(item: PlannerItem) {
+    setSelectedItem(item);
+    setPayAmountInput(String(item.estimatedAmount));
+    setPayNoteInput(item.note || '');
+    setPayCreateTx(false);
+    setPlannerFormMode('payForm');
+  }
+
+  async function handleMarkAsPaid() {
+    if (!selectedItem) return;
+    const parsed = parseFloat(payAmountInput.replace(',', '.'));
+    if (isNaN(parsed) || parsed <= 0) return;
+    await markAsPaid(selectedItem.id, parsed, payCreateTx, t('plannerTransaction', { name: selectedItem.name }));
+    setSelectedItem(null);
+    setPlannerFormMode('detail');
+  }
+
   // Card handlers
   function openCards() {
     setCardFormMode('list');
@@ -711,6 +874,14 @@ export default function ProfileScreen() {
             title={t('plannedPurchases')}
             subtitle={t('plannedPurchasesDesc')}
             onPress={openPurchases}
+            colors={c}
+          />
+          <View style={[styles.settingDivider, { backgroundColor: c.surfaceContainerLow }]} />
+          <SettingItem
+            icon="clipboard-outline"
+            title={t('planner')}
+            subtitle={t('plannerDesc')}
+            onPress={openPlanner}
             colors={c}
           />
           <View style={[styles.settingDivider, { backgroundColor: c.surfaceContainerLow }]} />
@@ -2002,6 +2173,342 @@ export default function ProfileScreen() {
         </View>
       </Modal>
 
+      {/* Planner Modal */}
+      <Modal visible={plannerModalVisible} animationType="slide" transparent onRequestClose={() => {
+        if (plannerFormMode === 'form') setPlannerFormMode(editingPlanner ? 'detail' : 'list');
+        else if (plannerFormMode === 'detail') setPlannerFormMode('list');
+        else if (plannerFormMode === 'itemForm' || plannerFormMode === 'payForm') setPlannerFormMode('detail');
+        else setPlannerModalVisible(false);
+      }}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity onPress={() => {
+                if (plannerFormMode === 'form') setPlannerFormMode(editingPlanner ? 'detail' : 'list');
+                else if (plannerFormMode === 'detail') setPlannerFormMode('list');
+                else if (plannerFormMode === 'itemForm' || plannerFormMode === 'payForm') setPlannerFormMode('detail');
+                else setPlannerModalVisible(false);
+              }}>
+                <Ionicons name={plannerFormMode === 'list' ? 'close' : 'arrow-back'} size={24} color={c.onSurface} />
+              </TouchableOpacity>
+              <Text style={[styles.modalTitle, { color: c.onSurface }]}>
+                {plannerFormMode === 'form'
+                  ? (editingPlanner ? t('editPlanner') : t('addPlanner'))
+                  : plannerFormMode === 'detail'
+                    ? selectedPlanner?.name ?? ''
+                    : plannerFormMode === 'itemForm'
+                      ? (editingItem ? t('editItem') : t('addItem'))
+                      : plannerFormMode === 'payForm'
+                        ? t('markAsPaid')
+                        : t('managePlanner')}
+              </Text>
+              <View style={{ width: 24 }} />
+            </View>
+
+            {/* PLANNER LIST */}
+            {plannerFormMode === 'list' && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {planners.length === 0 ? (
+                  <Text style={[styles.emptyText, { color: c.onSurfaceVariant }]}>{t('noPlanners')}</Text>
+                ) : (
+                  planners.map((planner) => {
+                    const estimated = getEstimatedTotal(planner.id);
+                    const paidCount = getPaidCount(planner.id);
+                    const itemCount = getItemCount(planner.id);
+                    return (
+                      <TouchableOpacity
+                        key={planner.id}
+                        style={styles.debtorListItem}
+                        onPress={() => openPlannerDetail(planner)}
+                        activeOpacity={0.6}
+                      >
+                        <View style={[styles.debtorIcon, { backgroundColor: planner.iconBg }]}>
+                          <Ionicons name={planner.icon as keyof typeof Ionicons.glyphMap} size={20} color={PLANNER_ICONS.find((o) => o.icon === planner.icon)?.color || c.onSurface} />
+                        </View>
+                        <View style={styles.debtorInfo}>
+                          <Text style={[styles.debtorName, { color: c.onSurface }]}>{planner.name}</Text>
+                          <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
+                            R$ {estimated.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} {t('estimatedTotal').toLowerCase()}
+                          </Text>
+                          <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
+                            {paidCount} / {itemCount} {t('itemsPaid')}
+                          </Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={18} color={c.onSurfaceVariant} />
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
+                <TouchableOpacity
+                  style={[styles.addButton, { borderColor: c.primary }]}
+                  onPress={() => openPlannerForm()}
+                >
+                  <Ionicons name="add" size={20} color={c.primary} />
+                  <Text style={[styles.addButtonText, { color: c.primary }]}>{t('addPlanner')}</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
+
+            {/* PLANNER FORM */}
+            {plannerFormMode === 'form' && (
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('plannerName')}</Text>
+                <TextInput
+                  style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
+                  value={plannerNameInput}
+                  onChangeText={setPlannerNameInput}
+                  placeholder={t('plannerNamePlaceholder')}
+                  placeholderTextColor={c.onSurfaceVariant}
+                />
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('selectIcon')}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.iconPicker}>
+                  {PLANNER_ICONS.map((opt, idx) => (
+                    <TouchableOpacity
+                      key={idx}
+                      onPress={() => setPlannerIconIdx(idx)}
+                      style={[
+                        styles.iconOption,
+                        { backgroundColor: opt.bg },
+                        plannerIconIdx === idx && { borderWidth: 2, borderColor: c.primary },
+                      ]}
+                    >
+                      <Ionicons name={opt.icon} size={20} color={opt.color} />
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+
+                <TouchableOpacity activeOpacity={0.8} onPress={handleSavePlanner} style={{ marginTop: Spacing.xl }}>
+                  <LinearGradient
+                    colors={[c.gradient.start, c.gradient.end]}
+                    style={styles.confirmButton}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <Text style={styles.confirmButtonText}>{t('save')}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                {editingPlanner && (
+                  <TouchableOpacity
+                    style={[styles.deleteButton, { borderColor: c.expenseRed }]}
+                    onPress={() => handleDeletePlanner(editingPlanner)}
+                  >
+                    <Text style={[styles.deleteButtonText, { color: c.expenseRed }]}>{t('deletePlanner')}</Text>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
+            )}
+
+            {/* PLANNER DETAIL */}
+            {plannerFormMode === 'detail' && selectedPlanner && (() => {
+              const estimated = getEstimatedTotal(selectedPlanner.id);
+              const actual = getActualTotal(selectedPlanner.id);
+              const paidCount = getPaidCount(selectedPlanner.id);
+              const itemCount = getItemCount(selectedPlanner.id);
+              const plannerItems = getItemsForPlanner(selectedPlanner.id);
+              return (
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  <GlassCard style={{ marginBottom: Spacing.lg }}>
+                    <View style={styles.detailHeader}>
+                      <View style={[styles.debtorIcon, { backgroundColor: selectedPlanner.iconBg }]}>
+                        <Ionicons name={selectedPlanner.icon as keyof typeof Ionicons.glyphMap} size={24} color={PLANNER_ICONS.find((o) => o.icon === selectedPlanner.icon)?.color || c.onSurface} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.detailName, { color: c.onSurface }]}>{selectedPlanner.name}</Text>
+                        <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
+                          {paidCount} / {itemCount} {t('itemsPaid')}
+                        </Text>
+                      </View>
+                      <TouchableOpacity onPress={() => openPlannerForm(selectedPlanner)}>
+                        <Ionicons name="pencil-outline" size={20} color={c.onSurfaceVariant} />
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.detailAmounts}>
+                      <View>
+                        <Text style={[styles.detailAmountLabel, { color: c.onSurfaceVariant }]}>{t('estimatedTotal')}</Text>
+                        <Text style={[styles.detailAmountValue, { color: c.onSurface }]}>
+                          R$ {estimated.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={[styles.detailAmountLabel, { color: c.onSurfaceVariant }]}>{t('actualTotal')}</Text>
+                        <Text style={[styles.detailAmountValue, { color: actual > estimated ? c.expenseRed : c.incomeGreen }]}>
+                          R$ {actual.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </Text>
+                      </View>
+                    </View>
+                  </GlassCard>
+
+                  {plannerItems.length === 0 ? (
+                    <Text style={[styles.emptyText, { color: c.onSurfaceVariant }]}>{t('noItems')}</Text>
+                  ) : (
+                    plannerItems.map((item) => (
+                      <TouchableOpacity
+                        key={item.id}
+                        activeOpacity={0.6}
+                        onPress={() => !item.isPaid ? openPayForm(item) : undefined}
+                        onLongPress={() => {
+                          Alert.alert(item.name, undefined, [
+                            { text: t('editItem'), onPress: () => openItemForm(item) },
+                            { text: t('deleteItem'), onPress: () => handleDeleteItem(item), style: 'destructive' },
+                            { text: t('cancel'), style: 'cancel' },
+                          ]);
+                        }}
+                      >
+                        <GlassCard style={styles.paymentCard}>
+                          <View style={styles.paymentRow}>
+                            <View style={{ flex: 1 }}>
+                              <View style={styles.debtorNameRow}>
+                                <Text style={[styles.debtorName, { color: c.onSurface }]}>{item.name}</Text>
+                                {item.isPaid && (
+                                  <View style={[styles.settledBadge, { backgroundColor: c.primaryTint }]}>
+                                    <Text style={[styles.settledBadgeText, { color: c.primary }]}>{t('paid')}</Text>
+                                  </View>
+                                )}
+                              </View>
+                              {item.isPaid && item.actualAmount != null ? (
+                                <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
+                                  {t('estimatedAmount')}: R$ {item.estimatedAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} → {t('actualAmount')}: R$ {item.actualAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                                </Text>
+                              ) : (
+                                <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
+                                  R$ {item.estimatedAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                                </Text>
+                              )}
+                              {item.note ? (
+                                <Text style={[styles.paymentNote, { color: c.onSurfaceVariant }]}>{item.note}</Text>
+                              ) : null}
+                            </View>
+                            {!item.isPaid && (
+                              <Ionicons name="chevron-forward" size={18} color={c.onSurfaceVariant} />
+                            )}
+                          </View>
+                        </GlassCard>
+                      </TouchableOpacity>
+                    ))
+                  )}
+
+                  <TouchableOpacity
+                    style={[styles.addButton, { borderColor: c.primary }]}
+                    onPress={() => openItemForm()}
+                  >
+                    <Ionicons name="add" size={20} color={c.primary} />
+                    <Text style={[styles.addButtonText, { color: c.primary }]}>{t('addItem')}</Text>
+                  </TouchableOpacity>
+                </ScrollView>
+              );
+            })()}
+
+            {/* ITEM FORM */}
+            {plannerFormMode === 'itemForm' && (
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('itemName')}</Text>
+                <TextInput
+                  style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
+                  value={itemNameInput}
+                  onChangeText={setItemNameInput}
+                  placeholder={t('itemNamePlaceholder')}
+                  placeholderTextColor={c.onSurfaceVariant}
+                />
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('estimatedAmount')}</Text>
+                <View style={styles.amountRow}>
+                  <Text style={[styles.currencySign, { color: c.onSurfaceVariant }]}>R$</Text>
+                  <TextInput
+                    style={[styles.amountInput, { color: c.onSurface }]}
+                    value={itemAmountInput}
+                    onChangeText={setItemAmountInput}
+                    keyboardType="decimal-pad"
+                    placeholder="0,00"
+                    placeholderTextColor={c.onSurfaceVariant}
+                  />
+                </View>
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('itemNote')}</Text>
+                <TextInput
+                  style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
+                  value={itemNoteInput}
+                  onChangeText={setItemNoteInput}
+                  placeholder={t('itemNotePlaceholder')}
+                  placeholderTextColor={c.onSurfaceVariant}
+                />
+
+                <TouchableOpacity activeOpacity={0.8} onPress={handleSaveItem} style={{ marginTop: Spacing.xl }}>
+                  <LinearGradient
+                    colors={[c.gradient.start, c.gradient.end]}
+                    style={styles.confirmButton}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <Text style={styles.confirmButtonText}>{t('save')}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                {editingItem && (
+                  <TouchableOpacity
+                    style={[styles.deleteButton, { borderColor: c.expenseRed }]}
+                    onPress={() => handleDeleteItem(editingItem)}
+                  >
+                    <Text style={[styles.deleteButtonText, { color: c.expenseRed }]}>{t('deleteItem')}</Text>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
+            )}
+
+            {/* PAY FORM */}
+            {plannerFormMode === 'payForm' && selectedItem && (
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <GlassCard style={{ marginBottom: Spacing.lg }}>
+                  <Text style={[styles.detailName, { color: c.onSurface }]}>{selectedItem.name}</Text>
+                  <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
+                    {t('estimatedAmount')}: R$ {selectedItem.estimatedAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  </Text>
+                </GlassCard>
+
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('actualAmount')}</Text>
+                <View style={styles.amountRow}>
+                  <Text style={[styles.currencySign, { color: c.onSurfaceVariant }]}>R$</Text>
+                  <TextInput
+                    style={[styles.amountInput, { color: c.onSurface }]}
+                    value={payAmountInput}
+                    onChangeText={setPayAmountInput}
+                    keyboardType="decimal-pad"
+                    placeholder="0,00"
+                    placeholderTextColor={c.onSurfaceVariant}
+                  />
+                </View>
+
+                <View style={[styles.toggleItem, { marginTop: Spacing.lg }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.toggleLabel, { color: c.onSurface }]}>{t('createTransaction')}</Text>
+                    <Text style={[{ fontSize: FontSize.sm, color: c.onSurfaceVariant }]}>{t('createTransactionDesc')}</Text>
+                  </View>
+                  <Switch
+                    value={payCreateTx}
+                    onValueChange={setPayCreateTx}
+                    trackColor={{ false: c.surfaceContainerHigh, true: c.primaryTint }}
+                    thumbColor={payCreateTx ? c.primary : c.onSurfaceVariant}
+                  />
+                </View>
+
+                <TouchableOpacity activeOpacity={0.8} onPress={handleMarkAsPaid} style={{ marginTop: Spacing.xl }}>
+                  <LinearGradient
+                    colors={[c.gradient.start, c.gradient.end]}
+                    style={styles.confirmButton}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <Text style={styles.confirmButtonText}>{t('markAsPaid')}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
+
       {/* Home Settings Modal */}
       <Modal visible={homeSettingsVisible} animationType="slide" transparent onRequestClose={() => setHomeSettingsVisible(false)}>
         <View style={styles.modalOverlay}>
@@ -2039,6 +2546,15 @@ export default function ProfileScreen() {
                 onValueChange={(val) => setHomeVisibleSections({ ...homeVisibleSections, purchases: val })}
                 trackColor={{ false: c.surfaceContainerHigh, true: c.primaryTint }}
                 thumbColor={homeVisibleSections.purchases !== false ? c.primary : c.onSurfaceVariant}
+              />
+            </View>
+            <View style={styles.toggleItem}>
+              <Text style={[styles.toggleLabel, { color: c.onSurface }]}>{t('showPlannerHome')}</Text>
+              <Switch
+                value={homeVisibleSections.planner !== false}
+                onValueChange={(val) => setHomeVisibleSections({ ...homeVisibleSections, planner: val })}
+                trackColor={{ false: c.surfaceContainerHigh, true: c.primaryTint }}
+                thumbColor={homeVisibleSections.planner !== false ? c.primary : c.onSurfaceVariant}
               />
             </View>
           </View>
