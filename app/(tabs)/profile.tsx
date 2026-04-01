@@ -10,6 +10,8 @@ import {
   Alert,
   Switch,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -958,6 +960,7 @@ export default function ProfileScreen() {
           else setCofrinhoModalVisible(false);
         }}
       >
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             {formMode === 'list' ? (
@@ -1107,6 +1110,7 @@ export default function ProfileScreen() {
             )}
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ===== Notification Settings Modal ===== */}
@@ -1116,6 +1120,7 @@ export default function ProfileScreen() {
         transparent
         onRequestClose={() => setNotifModalVisible(false)}
       >
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -1190,6 +1195,7 @@ export default function ProfileScreen() {
             </View>
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ===== Account / Edit Profile Modal ===== */}
@@ -1199,6 +1205,7 @@ export default function ProfileScreen() {
         transparent
         onRequestClose={() => setAccountModalVisible(false)}
       >
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -1284,6 +1291,7 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ===== Cards Management Modal ===== */}
@@ -1296,6 +1304,7 @@ export default function ProfileScreen() {
           else setCardModalVisible(false);
         }}
       >
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             {cardFormMode === 'list' ? (
@@ -1452,6 +1461,7 @@ export default function ProfileScreen() {
             )}
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Tags Modal */}
@@ -1459,6 +1469,7 @@ export default function ProfileScreen() {
         if (tagFormMode === 'form') setTagFormMode('list');
         else setTagsModalVisible(false);
       }}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -1561,6 +1572,7 @@ export default function ProfileScreen() {
             )}
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Debtors Modal */}
@@ -1569,6 +1581,7 @@ export default function ProfileScreen() {
         else if (debtorFormMode === 'payment') setDebtorFormMode('detail');
         else setDebtorsModalVisible(false);
       }}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -1866,6 +1879,7 @@ export default function ProfileScreen() {
             )}
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ===== Planned Purchases Modal ===== */}
@@ -1874,6 +1888,7 @@ export default function ProfileScreen() {
         else if (purchaseFormMode === 'deposit') setPurchaseFormMode('detail');
         else setPurchasesModalVisible(false);
       }}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -2171,6 +2186,7 @@ export default function ProfileScreen() {
             )}
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Planner Modal */}
@@ -2180,6 +2196,7 @@ export default function ProfileScreen() {
         else if (plannerFormMode === 'itemForm' || plannerFormMode === 'payForm') setPlannerFormMode('detail');
         else setPlannerModalVisible(false);
       }}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -2507,10 +2524,12 @@ export default function ProfileScreen() {
             )}
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Home Settings Modal */}
       <Modal visible={homeSettingsVisible} animationType="slide" transparent onRequestClose={() => setHomeSettingsVisible(false)}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -2559,6 +2578,7 @@ export default function ProfileScreen() {
             </View>
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

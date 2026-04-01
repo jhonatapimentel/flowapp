@@ -8,6 +8,8 @@ import {
   Modal,
   TextInput,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -625,6 +627,7 @@ export default function HomeScreen() {
 
       {/* Deposit Modal */}
       <Modal visible={depositModalVisible} animationType="slide" transparent onRequestClose={() => setDepositModalVisible(false)}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -673,10 +676,12 @@ export default function HomeScreen() {
             )}
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Debtor Payment Modal */}
       <Modal visible={debtorPayModalVisible} animationType="slide" transparent onRequestClose={() => setDebtorPayModalVisible(false)}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -725,10 +730,12 @@ export default function HomeScreen() {
             )}
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Purchase Deposit Modal */}
       <Modal visible={purchaseDepositModalVisible} animationType="slide" transparent onRequestClose={() => setPurchaseDepositModalVisible(false)}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -777,6 +784,7 @@ export default function HomeScreen() {
             )}
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
