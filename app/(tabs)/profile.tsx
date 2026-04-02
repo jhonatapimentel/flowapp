@@ -10,10 +10,9 @@ import {
   Alert,
   Switch,
   Image,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -999,7 +998,7 @@ export default function ProfileScreen() {
           else setCofrinhoModalVisible(false);
         }}
       >
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1 }}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             {formMode === 'list' ? (
@@ -1076,7 +1075,7 @@ export default function ProfileScreen() {
                   <View style={{ width: 24 }} />
                 </View>
 
-                <ScrollView showsVerticalScrollIndicator={false}>
+                <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
                   {/* Goal Name */}
                   <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('goalName')}</Text>
                   <TextInput
@@ -1132,7 +1131,7 @@ export default function ProfileScreen() {
                       placeholderTextColor={c.onSurfaceVariant}
                     />
                   </View>
-                </ScrollView>
+                </KeyboardAwareScrollView>
 
                 {/* Save Button */}
                 <TouchableOpacity activeOpacity={0.8} onPress={handleSaveGoal} style={{ marginTop: Spacing.lg }}>
@@ -1149,7 +1148,7 @@ export default function ProfileScreen() {
             )}
           </View>
         </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* ===== Notification Settings Modal ===== */}
@@ -1159,7 +1158,7 @@ export default function ProfileScreen() {
         transparent
         onRequestClose={() => setNotifModalVisible(false)}
       >
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1 }}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -1234,7 +1233,7 @@ export default function ProfileScreen() {
             </View>
           </View>
         </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* ===== Account / Edit Profile Modal ===== */}
@@ -1244,7 +1243,7 @@ export default function ProfileScreen() {
         transparent
         onRequestClose={() => setAccountModalVisible(false)}
       >
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1 }}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -1254,7 +1253,7 @@ export default function ProfileScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
               {/* Profile Photo */}
               <View style={styles.accountPhotoSection}>
                 {profilePhoto ? (
@@ -1315,7 +1314,7 @@ export default function ProfileScreen() {
                 placeholder={t('enterName')}
                 placeholderTextColor={c.onSurfaceVariant}
               />
-            </ScrollView>
+            </KeyboardAwareScrollView>
 
             {/* Save Button */}
             <TouchableOpacity activeOpacity={0.8} onPress={handleSaveProfile} style={{ marginTop: Spacing.lg }}>
@@ -1330,7 +1329,7 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
         </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* ===== Cards Management Modal ===== */}
@@ -1343,7 +1342,7 @@ export default function ProfileScreen() {
           else setCardModalVisible(false);
         }}
       >
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1 }}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             {cardFormMode === 'list' ? (
@@ -1409,7 +1408,7 @@ export default function ProfileScreen() {
                   <View style={{ width: 24 }} />
                 </View>
 
-                <ScrollView showsVerticalScrollIndicator={false}>
+                <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
                   <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('cardName')}</Text>
                   <TextInput
                     style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
@@ -1484,7 +1483,7 @@ export default function ProfileScreen() {
                       />
                     ))}
                   </View>
-                </ScrollView>
+                </KeyboardAwareScrollView>
 
                 <TouchableOpacity activeOpacity={0.8} onPress={handleSaveCard} style={{ marginTop: Spacing.lg }}>
                   <LinearGradient
@@ -1500,7 +1499,7 @@ export default function ProfileScreen() {
             )}
           </View>
         </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* Tags Modal */}
@@ -1508,7 +1507,7 @@ export default function ProfileScreen() {
         if (tagFormMode === 'form') setTagFormMode('list');
         else setTagsModalVisible(false);
       }}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1 }}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -1572,7 +1571,7 @@ export default function ProfileScreen() {
                 </TouchableOpacity>
               </ScrollView>
             ) : (
-              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
                 <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('tagName')}</Text>
                 <TextInput
                   style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
@@ -1607,11 +1606,11 @@ export default function ProfileScreen() {
                     <Text style={styles.confirmButtonText}>{t('save')}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
-              </ScrollView>
+              </KeyboardAwareScrollView>
             )}
           </View>
         </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* Debtors Modal */}
@@ -1620,7 +1619,7 @@ export default function ProfileScreen() {
         else if (debtorFormMode === 'payment') setDebtorFormMode('detail');
         else setDebtorsModalVisible(false);
       }}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1 }}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -1697,7 +1696,7 @@ export default function ProfileScreen() {
 
             {/* FORM VIEW */}
             {debtorFormMode === 'form' && (
-              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
                 <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('debtorName')}</Text>
                 <TextInput
                   style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
@@ -1765,7 +1764,7 @@ export default function ProfileScreen() {
                     <Text style={[styles.deleteButtonText, { color: c.expenseRed }]}>{t('deleteDebtor')}</Text>
                   </TouchableOpacity>
                 )}
-              </ScrollView>
+              </KeyboardAwareScrollView>
             )}
 
             {/* DETAIL VIEW */}
@@ -1881,7 +1880,7 @@ export default function ProfileScreen() {
 
             {/* PAYMENT FORM VIEW */}
             {debtorFormMode === 'payment' && (
-              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
                 <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('amount')}</Text>
                 <View style={styles.amountRow}>
                   <Text style={[styles.currencySign, { color: c.onSurfaceVariant }]}>R$</Text>
@@ -1914,11 +1913,11 @@ export default function ProfileScreen() {
                     <Text style={styles.confirmButtonText}>{t('registerPayment')}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
-              </ScrollView>
+              </KeyboardAwareScrollView>
             )}
           </View>
         </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* ===== Planned Purchases Modal ===== */}
@@ -1927,7 +1926,7 @@ export default function ProfileScreen() {
         else if (purchaseFormMode === 'deposit') setPurchaseFormMode('detail');
         else setPurchasesModalVisible(false);
       }}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1 }}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -2004,7 +2003,7 @@ export default function ProfileScreen() {
 
             {/* FORM VIEW */}
             {purchaseFormMode === 'form' && (
-              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
                 <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('purchaseName')}</Text>
                 <TextInput
                   style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
@@ -2072,7 +2071,7 @@ export default function ProfileScreen() {
                     <Text style={[styles.deleteButtonText, { color: c.expenseRed }]}>{t('deletePurchase')}</Text>
                   </TouchableOpacity>
                 )}
-              </ScrollView>
+              </KeyboardAwareScrollView>
             )}
 
             {/* DETAIL VIEW */}
@@ -2188,7 +2187,7 @@ export default function ProfileScreen() {
 
             {/* DEPOSIT FORM VIEW */}
             {purchaseFormMode === 'deposit' && (
-              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
                 <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('amount')}</Text>
                 <View style={styles.amountRow}>
                   <Text style={[styles.currencySign, { color: c.onSurfaceVariant }]}>R$</Text>
@@ -2221,11 +2220,11 @@ export default function ProfileScreen() {
                     <Text style={styles.confirmButtonText}>{t('registerDeposit')}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
-              </ScrollView>
+              </KeyboardAwareScrollView>
             )}
           </View>
         </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* Planner Modal */}
@@ -2235,7 +2234,7 @@ export default function ProfileScreen() {
         else if (plannerFormMode === 'itemForm' || plannerFormMode === 'payForm') setPlannerFormMode('detail');
         else setPlannerModalVisible(false);
       }}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1 }}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -2315,7 +2314,7 @@ export default function ProfileScreen() {
 
             {/* PLANNER FORM */}
             {plannerFormMode === 'form' && (
-              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
                 <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('plannerName')}</Text>
                 <TextInput
                   style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
@@ -2460,7 +2459,7 @@ export default function ProfileScreen() {
                     <Text style={[styles.deleteButtonText, { color: c.expenseRed }]}>{t('deletePlanner')}</Text>
                   </TouchableOpacity>
                 )}
-              </ScrollView>
+              </KeyboardAwareScrollView>
             )}
 
             {/* PLANNER DETAIL */}
@@ -2566,7 +2565,7 @@ export default function ProfileScreen() {
 
             {/* ITEM FORM */}
             {plannerFormMode === 'itemForm' && (
-              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
                 <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('itemName')}</Text>
                 <TextInput
                   style={[styles.textField, { backgroundColor: c.surfaceContainerLow, color: c.onSurface }]}
@@ -2617,12 +2616,12 @@ export default function ProfileScreen() {
                     <Text style={[styles.deleteButtonText, { color: c.expenseRed }]}>{t('deleteItem')}</Text>
                   </TouchableOpacity>
                 )}
-              </ScrollView>
+              </KeyboardAwareScrollView>
             )}
 
             {/* PAY FORM */}
             {plannerFormMode === 'payForm' && selectedItem && (
-              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
                 <GlassCard style={{ marginBottom: Spacing.lg }}>
                   <Text style={[styles.detailName, { color: c.onSurface }]}>{selectedItem.name}</Text>
                   <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
@@ -2666,16 +2665,16 @@ export default function ProfileScreen() {
                     <Text style={styles.confirmButtonText}>{t('markAsPaid')}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
-              </ScrollView>
+              </KeyboardAwareScrollView>
             )}
           </View>
         </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* Home Settings Modal */}
       <Modal visible={homeSettingsVisible} animationType="slide" transparent onRequestClose={() => setHomeSettingsVisible(false)}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1 }}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
             <View style={styles.modalHeader}>
@@ -2715,7 +2714,7 @@ export default function ProfileScreen() {
             </View>
           </View>
         </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
     </View>
   );
