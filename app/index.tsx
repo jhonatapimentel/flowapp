@@ -6,8 +6,9 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -45,7 +46,7 @@ export default function LoginScreen() {
   }
 
   return (
-    <KeyboardAwareScrollView style={{ flex: 1, backgroundColor: c.surface }} contentContainerStyle={{ flexGrow: 1 }} enableOnAndroid extraScrollHeight={20} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.surface }} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 25}>
       <View style={styles.content}>
         <View style={styles.logoContainer}>
           <LinearGradient colors={[c.gradient.start, c.gradient.end]} style={styles.logoCircle} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
@@ -73,7 +74,7 @@ export default function LoginScreen() {
           </LinearGradient>
         </TouchableOpacity>
       </View>
-    </KeyboardAwareScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

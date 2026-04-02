@@ -10,8 +10,9 @@ import {
   Alert,
   Image,
   Switch,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -526,10 +527,10 @@ export default function CalendarScreen() {
 
       {/* Add Transaction Modal */}
       <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => { setModalVisible(false); setEditingTx(null); }}>
-        <View style={{ flex: 1 }}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 25}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surfaceContainerLowest }]}>
-            <KeyboardAwareScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={20}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: c.onSurface }]}>
                 {editingTx ? t('editTransaction') : t('addTransaction')}
@@ -880,10 +881,10 @@ export default function CalendarScreen() {
                 <Text style={styles.confirmButtonText}>{editingTx ? t('save') : t('confirmTransaction')}</Text>
               </LinearGradient>
             </TouchableOpacity>
-            </KeyboardAwareScrollView>
+            </ScrollView>
           </View>
         </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
