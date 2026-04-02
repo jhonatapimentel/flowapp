@@ -7,6 +7,8 @@ export interface Planner {
   name: string;
   icon: string;
   iconBg: string;
+  showOnHome: boolean;
+  deadline?: string;
 }
 
 export interface PlannerItem {
@@ -36,6 +38,7 @@ interface PlannerContextType {
   getPaidCount: (plannerId: string) => number;
   getItemCount: (plannerId: string) => number;
   getItemsForPlanner: (plannerId: string) => PlannerItem[];
+  getHomePlannerCount: () => number;
 }
 
 const PLANNERS_KEY = '@flow_planners';
@@ -57,6 +60,7 @@ const PlannerContext = createContext<PlannerContextType>({
   getPaidCount: () => 0,
   getItemCount: () => 0,
   getItemsForPlanner: () => [],
+  getHomePlannerCount: () => 0,
 });
 
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
@@ -75,7 +79,14 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         AsyncStorage.getItem(PLANNERS_KEY),
         AsyncStorage.getItem(ITEMS_KEY),
       ]);
-      if (plannerData) setPlanners(JSON.parse(plannerData));
+      if (plannerData) {
+        const parsed: Planner[] = JSON.parse(plannerData);
+        const migrated = parsed.map((p) => ({
+          ...p,
+          showOnHome: p.showOnHome ?? false,
+        }));
+        setPlanners(migrated);
+      }
       if (itemData) setItems(JSON.parse(itemData));
     } finally {
       setIsLoading(false);
@@ -174,6 +185,11 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     [items],
   );
 
+  const getHomePlannerCount = useCallback(
+    () => planners.filter((p) => p.showOnHome).length,
+    [planners],
+  );
+
   return (
     <PlannerContext.Provider
       value={{
@@ -192,6 +208,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         getPaidCount,
         getItemCount,
         getItemsForPlanner,
+        getHomePlannerCount,
       }}
     >
       {children}
