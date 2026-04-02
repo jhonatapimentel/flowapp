@@ -10,6 +10,7 @@ const deviceLocale = getLocales()[0]?.languageCode ?? 'en';
 i18n.locale = deviceLocale.startsWith('pt') ? 'pt' : 'en';
 i18n.enableFallback = true;
 i18n.defaultLocale = 'en';
+i18n.defaultSeparator = '|';
 
 export function useTranslation() {
   const { locale } = useUser();
