@@ -502,7 +502,10 @@ export default function HomeScreen() {
   }
 
   function renderPlanner() {
-    if (planners.length === 0) return null;
+    const homePlanners = planners.filter((p) => p.showOnHome);
+    if (homePlanners.length === 0) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     return (
       <View>
         <View style={styles.sectionHeader}>
@@ -511,12 +514,13 @@ export default function HomeScreen() {
             <Text style={[styles.sectionTitleInline, { color: c.onSurface }]}>{t('planner')}</Text>
           </View>
         </View>
-        {planners.map((planner) => {
+        {homePlanners.map((planner) => {
           const estimated = getPlannerEstimated(planner.id);
           const actual = getPlannerActual(planner.id);
           const paidCount = getPlannerPaidCount(planner.id);
           const itemCount = getPlannerItemCount(planner.id);
           const progress = itemCount > 0 ? Math.round((paidCount / itemCount) * 100) : 0;
+          const isOverdue = planner.deadline && new Date(planner.deadline + 'T00:00:00') < today && paidCount < itemCount;
           return (
             <GlassCard key={planner.id} style={styles.goalCard}>
               <View style={styles.goalHeader}>
@@ -532,6 +536,19 @@ export default function HomeScreen() {
                       start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
                     />
                   </View>
+                  {planner.deadline && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                      <Ionicons name="calendar-outline" size={12} color={isOverdue ? c.expenseRed : c.onSurfaceVariant} />
+                      <Text style={[styles.goalAmounts, { color: isOverdue ? c.expenseRed : c.onSurfaceVariant, marginLeft: 4 }]}>
+                        {planner.deadline.split('-').reverse().join('/')}
+                      </Text>
+                      {isOverdue && (
+                        <View style={{ backgroundColor: c.expenseRed, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 1, marginLeft: 6 }}>
+                          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{t('overdue')}</Text>
+                        </View>
+                      )}
+                    </View>
+                  )}
                   <Text style={[styles.goalAmounts, { color: c.onSurfaceVariant }]}>
                     R$ {actual.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} / R$ {estimated.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                   </Text>
@@ -547,7 +564,7 @@ export default function HomeScreen() {
 
   // --- Section config for DraggableSections ---
 
-  const ALWAYS_VISIBLE = ['balance', 'incomeExpenses', 'forecast', 'analysis'];
+  const ALWAYS_VISIBLE = ['balance', 'incomeExpenses', 'forecast', 'analysis', 'planner'];
 
   const sectionRenderers: Record<string, () => React.ReactNode> = {
     balance: renderBalance,
