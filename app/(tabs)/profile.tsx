@@ -2383,7 +2383,7 @@ export default function ProfileScreen() {
                       </TouchableOpacity>
                     </View>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                      {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => (
+                      {[t('su'), t('mo'), t('tu'), t('we'), t('th'), t('fr'), t('sa')].map((d, i) => (
                         <Text key={i} style={{ width: '14.28%', textAlign: 'center', color: c.onSurfaceVariant, fontSize: 12, marginBottom: 4 }}>{d}</Text>
                       ))}
                       {(() => {

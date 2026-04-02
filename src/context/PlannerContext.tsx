@@ -81,11 +81,15 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       ]);
       if (plannerData) {
         const parsed: Planner[] = JSON.parse(plannerData);
+        const needsMigration = parsed.some((p) => p.showOnHome === undefined);
         const migrated = parsed.map((p) => ({
           ...p,
           showOnHome: p.showOnHome ?? false,
         }));
         setPlanners(migrated);
+        if (needsMigration) {
+          await AsyncStorage.setItem(PLANNERS_KEY, JSON.stringify(migrated));
+        }
       }
       if (itemData) setItems(JSON.parse(itemData));
     } finally {

@@ -266,7 +266,6 @@ export default {
   itemNamePlaceholder: 'ex: Hotel',
   itemNote: 'Observacao',
   itemNotePlaceholder: 'ex: Hotel 3 noites',
-  showPlannerHome: 'Mostrar Planejador no Inicio',
   plannerDeadline: 'Data limite',
   plannerDeadlinePlaceholder: 'Sem data limite',
   showOnHomeToggle: 'Mostrar na Tela Inicial',

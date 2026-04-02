@@ -266,7 +266,6 @@ export default {
   itemNamePlaceholder: 'e.g., Hotel',
   itemNote: 'Note',
   itemNotePlaceholder: 'e.g., Hotel 3 nights',
-  showPlannerHome: 'Show Planner on Home',
   plannerDeadline: 'Deadline',
   plannerDeadlinePlaceholder: 'No deadline set',
   showOnHomeToggle: 'Show on Home Screen',

@@ -19,7 +19,6 @@ const DEFAULT_HOME_VISIBLE: Record<string, boolean> = {
   savings: true,
   debtors: true,
   purchases: true,
-  planner: true,
 };
 
 const DEFAULT_HOME_ORDER: string[] = [
