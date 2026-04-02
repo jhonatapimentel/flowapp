@@ -147,6 +147,7 @@ export default function ProfileScreen() {
     planners, addPlanner: addPlannerCtx, updatePlanner: updatePlannerCtx, deletePlanner: deletePlannerCtx,
     addItem: addPlannerItem, updateItem: updatePlannerItem, deleteItem: deletePlannerItem,
     markAsPaid, getEstimatedTotal, getActualTotal, getPaidCount, getItemCount, getItemsForPlanner,
+    getHomePlannerCount,
   } = usePlanner();
 
   // Purchases modal state
@@ -223,6 +224,12 @@ export default function ProfileScreen() {
   const [payAmountInput, setPayAmountInput] = useState('');
   const [payNoteInput, setPayNoteInput] = useState('');
   const [payCreateTx, setPayCreateTx] = useState(false);
+  const [plannerDeadline, setPlannerDeadline] = useState<string | undefined>(undefined);
+  const [plannerShowOnHome, setPlannerShowOnHome] = useState(false);
+  const [showDeadlinePicker, setShowDeadlinePicker] = useState(false);
+  const [deadlineYear, setDeadlineYear] = useState(new Date().getFullYear());
+  const [deadlineMonth, setDeadlineMonth] = useState(new Date().getMonth());
+  const [deadlineDay, setDeadlineDay] = useState<number | null>(null);
 
   // Account / Edit Profile modal state
   const [accountModalVisible, setAccountModalVisible] = useState(false);
@@ -586,11 +593,30 @@ export default function ProfileScreen() {
       setPlannerNameInput(planner.name);
       const idx = PLANNER_ICONS.findIndex((o) => o.icon === planner.icon);
       setPlannerIconIdx(idx >= 0 ? idx : 0);
+      setPlannerShowOnHome(planner.showOnHome);
+      if (planner.deadline) {
+        const [y, m, d] = planner.deadline.split('-').map(Number);
+        setDeadlineYear(y);
+        setDeadlineMonth(m - 1);
+        setDeadlineDay(d);
+        setPlannerDeadline(planner.deadline);
+      } else {
+        setDeadlineYear(new Date().getFullYear());
+        setDeadlineMonth(new Date().getMonth());
+        setDeadlineDay(null);
+        setPlannerDeadline(undefined);
+      }
     } else {
       setEditingPlanner(null);
       setPlannerNameInput('');
       setPlannerIconIdx(0);
+      setPlannerShowOnHome(false);
+      setPlannerDeadline(undefined);
+      setDeadlineYear(new Date().getFullYear());
+      setDeadlineMonth(new Date().getMonth());
+      setDeadlineDay(null);
     }
+    setShowDeadlinePicker(false);
     setPlannerFormMode('form');
   }
 
@@ -607,18 +633,31 @@ export default function ProfileScreen() {
         name: plannerNameInput.trim(),
         icon: iconOpt.icon,
         iconBg: iconOpt.bg,
+        showOnHome: plannerShowOnHome,
+        deadline: plannerDeadline,
       });
+      const updated = {
+        ...editingPlanner,
+        name: plannerNameInput.trim(),
+        icon: iconOpt.icon,
+        iconBg: iconOpt.bg,
+        showOnHome: plannerShowOnHome,
+        deadline: plannerDeadline,
+      };
       if (selectedPlanner?.id === editingPlanner.id) {
-        setSelectedPlanner({ ...editingPlanner, name: plannerNameInput.trim(), icon: iconOpt.icon, iconBg: iconOpt.bg });
+        setSelectedPlanner(updated);
       }
+      setPlannerFormMode('detail');
     } else {
       await addPlannerCtx({
         name: plannerNameInput.trim(),
         icon: iconOpt.icon,
         iconBg: iconOpt.bg,
+        showOnHome: plannerShowOnHome,
+        deadline: plannerDeadline,
       });
+      setPlannerFormMode('list');
     }
-    setPlannerFormMode(editingPlanner ? 'detail' : 'list');
     setEditingPlanner(null);
   }
 
@@ -2250,7 +2289,15 @@ export default function ProfileScreen() {
                           <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
                             {paidCount} / {itemCount} {t('itemsPaid')}
                           </Text>
+                          {planner.deadline && (
+                            <Text style={[styles.debtorAmountText, { color: c.onSurfaceVariant }]}>
+                              {t('plannerDeadline')}: {planner.deadline.split('-').reverse().join('/')}
+                            </Text>
+                          )}
                         </View>
+                        {planner.showOnHome && (
+                          <Ionicons name="home" size={14} color={c.primary} style={{ marginRight: 8 }} />
+                        )}
                         <Ionicons name="chevron-forward" size={18} color={c.onSurfaceVariant} />
                       </TouchableOpacity>
                     );
@@ -2294,6 +2341,105 @@ export default function ProfileScreen() {
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
+
+                {/* Deadline */}
+                <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant }]}>{t('plannerDeadline')}</Text>
+                <TouchableOpacity
+                  style={[styles.textField, { backgroundColor: c.surfaceContainerLow, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+                  onPress={() => setShowDeadlinePicker(!showDeadlinePicker)}
+                >
+                  <Text style={{ color: plannerDeadline ? c.onSurface : c.onSurfaceVariant, fontSize: 15 }}>
+                    {plannerDeadline
+                      ? `${String(deadlineDay).padStart(2, '0')}/${String(deadlineMonth + 1).padStart(2, '0')}/${deadlineYear}`
+                      : t('plannerDeadlinePlaceholder')}
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    {plannerDeadline && (
+                      <TouchableOpacity onPress={() => { setPlannerDeadline(undefined); setDeadlineDay(null); }}>
+                        <Ionicons name="close-circle" size={20} color={c.onSurfaceVariant} />
+                      </TouchableOpacity>
+                    )}
+                    <Ionicons name={showDeadlinePicker ? 'chevron-up' : 'calendar-outline'} size={18} color={c.onSurfaceVariant} />
+                  </View>
+                </TouchableOpacity>
+
+                {showDeadlinePicker && (
+                  <View style={{ padding: 12, borderRadius: 12, marginTop: 8, backgroundColor: c.surfaceContainerLow }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                      <TouchableOpacity onPress={() => {
+                        if (deadlineMonth === 0) { setDeadlineMonth(11); setDeadlineYear(deadlineYear - 1); }
+                        else setDeadlineMonth(deadlineMonth - 1);
+                      }}>
+                        <Ionicons name="chevron-back" size={20} color={c.onSurface} />
+                      </TouchableOpacity>
+                      <Text style={{ color: c.onSurface, fontSize: 15, fontWeight: '600' }}>
+                        {new Date(deadlineYear, deadlineMonth).toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US', { month: 'long' })} {deadlineYear}
+                      </Text>
+                      <TouchableOpacity onPress={() => {
+                        if (deadlineMonth === 11) { setDeadlineMonth(0); setDeadlineYear(deadlineYear + 1); }
+                        else setDeadlineMonth(deadlineMonth + 1);
+                      }}>
+                        <Ionicons name="chevron-forward" size={20} color={c.onSurface} />
+                      </TouchableOpacity>
+                    </View>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                      {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => (
+                        <Text key={i} style={{ width: '14.28%', textAlign: 'center', color: c.onSurfaceVariant, fontSize: 12, marginBottom: 4 }}>{d}</Text>
+                      ))}
+                      {(() => {
+                        const firstDay = new Date(deadlineYear, deadlineMonth, 1).getDay();
+                        const daysInMonth = new Date(deadlineYear, deadlineMonth + 1, 0).getDate();
+                        const cells: (number | null)[] = [];
+                        for (let i = 0; i < firstDay; i++) cells.push(null);
+                        for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+                        return cells.map((d, i) => (
+                          <TouchableOpacity
+                            key={i}
+                            style={{ width: '14.28%', aspectRatio: 1, justifyContent: 'center', alignItems: 'center' }}
+                            disabled={!d}
+                            onPress={() => {
+                              if (d) {
+                                setDeadlineDay(d);
+                                const iso = `${deadlineYear}-${String(deadlineMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                                setPlannerDeadline(iso);
+                                setShowDeadlinePicker(false);
+                              }
+                            }}
+                          >
+                            {d ? (
+                              <View style={[
+                                { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+                                d === deadlineDay && { backgroundColor: c.primary },
+                              ]}>
+                                <Text style={[{ color: c.onSurface, fontSize: 14 }, d === deadlineDay && { color: '#fff', fontWeight: '600' }]}>{d}</Text>
+                              </View>
+                            ) : null}
+                          </TouchableOpacity>
+                        ));
+                      })()}
+                    </View>
+                  </View>
+                )}
+
+                {/* Show on Home toggle */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.lg }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.fieldLabel, { color: c.onSurfaceVariant, marginBottom: 0 }]}>{t('showOnHomeToggle')}</Text>
+                    {!plannerShowOnHome && getHomePlannerCount() >= 2 && (
+                      <Text style={{ color: c.expenseRed, fontSize: 12, marginTop: 2 }}>{t('maxPlannersOnHome')}</Text>
+                    )}
+                  </View>
+                  <Switch
+                    value={plannerShowOnHome}
+                    onValueChange={(val) => {
+                      if (val && getHomePlannerCount() >= 2 && !(editingPlanner?.showOnHome)) return;
+                      setPlannerShowOnHome(val);
+                    }}
+                    disabled={!plannerShowOnHome && getHomePlannerCount() >= 2 && !(editingPlanner?.showOnHome)}
+                    trackColor={{ false: c.surfaceContainerHigh, true: c.primaryTint }}
+                    thumbColor={plannerShowOnHome ? c.primary : c.onSurfaceVariant}
+                  />
+                </View>
 
                 <TouchableOpacity activeOpacity={0.8} onPress={handleSavePlanner} style={{ marginTop: Spacing.xl }}>
                   <LinearGradient
