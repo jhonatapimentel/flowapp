@@ -2713,15 +2713,6 @@ export default function ProfileScreen() {
                 thumbColor={homeVisibleSections.purchases !== false ? c.primary : c.onSurfaceVariant}
               />
             </View>
-            <View style={styles.toggleItem}>
-              <Text style={[styles.toggleLabel, { color: c.onSurface }]}>{t('showPlannerHome')}</Text>
-              <Switch
-                value={homeVisibleSections.planner !== false}
-                onValueChange={(val) => setHomeVisibleSections({ ...homeVisibleSections, planner: val })}
-                trackColor={{ false: c.surfaceContainerHigh, true: c.primaryTint }}
-                thumbColor={homeVisibleSections.planner !== false ? c.primary : c.onSurfaceVariant}
-              />
-            </View>
           </View>
         </View>
         </KeyboardAvoidingView>
