@@ -267,6 +267,11 @@ export default {
   itemNote: 'Observacao',
   itemNotePlaceholder: 'ex: Hotel 3 noites',
   showPlannerHome: 'Mostrar Planejador no Inicio',
+  plannerDeadline: 'Data limite',
+  plannerDeadlinePlaceholder: 'Sem data limite',
+  showOnHomeToggle: 'Mostrar na Tela Inicial',
+  maxPlannersOnHome: 'Maximo de 2 planejamentos na tela inicial',
+  overdue: 'Atrasado',
 
   // Home Screen Settings
   homeScreen: 'Tela Inicial',

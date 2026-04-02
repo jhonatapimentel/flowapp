@@ -267,6 +267,11 @@ export default {
   itemNote: 'Note',
   itemNotePlaceholder: 'e.g., Hotel 3 nights',
   showPlannerHome: 'Show Planner on Home',
+  plannerDeadline: 'Deadline',
+  plannerDeadlinePlaceholder: 'No deadline set',
+  showOnHomeToggle: 'Show on Home Screen',
+  maxPlannersOnHome: 'Maximum of 2 plans on home screen',
+  overdue: 'Overdue',
 
   // Home Screen Settings
   homeScreen: 'Home Screen',
