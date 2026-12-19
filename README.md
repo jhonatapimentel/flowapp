@@ -66,15 +66,6 @@ npm run web        # versão web
 npm run build:apk  # gera o APK de release
 ```
 
-## 🤖 Desenvolvido com IA
-
-Este projeto foi construído com **desenvolvimento assistido por IA** (Claude Code), de forma estruturada:
-
-- [`CLAUDE.md`](CLAUDE.md): regras de arquitetura, estilo e convenções que o agente segue
-- [`docs/superpowers/specs`](docs/superpowers/specs): especificação de cada feature antes do código
-- [`docs/superpowers/plans`](docs/superpowers/plans): plano de implementação passo a passo
-- [`ROADMAP.md`](ROADMAP.md): próximas etapas (login com Google, banco na nuvem)
-
 ## 🗺️ Próximos passos
 
 - [ ] Login com conta Google
